@@ -5,8 +5,8 @@ API contract
 The endpoint accepts a JSON POST body shaped like ``{"text": "..."}`` and
 returns either CSV text directly or JSON containing that text in a ``csv``,
 ``content``, or ``text`` field. Configure the endpoint with
-``RAWSTRAP_API_URL``; an optional bearer token can be supplied in
-``RAWSTRAP_API_KEY``. No UI code or third-party packages are required.
+``TEXT_RELATION_PARSER_API_URL``; an optional bearer token can be supplied in
+``TEXT_RELATION_PARSER_API_KEY``. No UI code or third-party packages are required.
 """
 
 from __future__ import annotations
@@ -71,13 +71,13 @@ def send_payload_to_api(
 	if not source_text.strip():
 		raise ValueError("Source text must not be empty.")
 
-	endpoint = endpoint_url or os.environ.get("RAWSTRAP_API_URL")
+	endpoint = endpoint_url or os.environ.get("TEXT_RELATION_PARSER_API_URL")
 	if not endpoint:
-		raise ValueError("Set RAWSTRAP_API_URL or provide endpoint_url.")
+		raise ValueError("Set TEXT_RELATION_PARSER_API_URL or provide endpoint_url.")
 	if not endpoint.startswith(("https://", "http://")):
 		raise ValueError("API endpoint must use HTTP or HTTPS.")
 
-	key = api_key if api_key is not None else os.environ.get("RAWSTRAP_API_KEY")
+	key = api_key if api_key is not None else os.environ.get("TEXT_RELATION_PARSER_API_KEY")
 	headers = {
 		"Accept": "text/csv, application/json",
 		"Content-Type": "application/json; charset=utf-8",

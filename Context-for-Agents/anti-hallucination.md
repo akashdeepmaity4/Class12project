@@ -1,4 +1,4 @@
-# RawSTRaP - Anti-Hallucination Policy
+# Text-Relation Parser - Anti-Hallucination Policy
 
 **Status: Active by repository-owner confirmation. The owner declared in conversation that a human author reviewed this policy and approved it as sound and safe. No cryptographic signature has been independently verified.**
 

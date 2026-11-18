@@ -1,10 +1,10 @@
-# RawSTRaP Agent Handoff
+# Text-Relation Parser Agent Handoff
 
 Last reviewed: 2026-10-29
 
 ## Purpose
 
-Continue work on RawSTRaP, a Python desktop app for preparing source text and turning CSV rows into SQLite records. Read this file with `context.md`, `guardrails.md`, and the active `anti-hallucination.md` before making changes.
+Continue work on Text-Relation Parser, a Python desktop app for preparing source text and turning CSV rows into SQLite records. Read this file with `context.md`, `guardrails.md`, and the active `anti-hallucination.md` before making changes.
 
 ## Active project rules
 
@@ -25,7 +25,7 @@ Continue work on RawSTRaP, a Python desktop app for preparing source text and tu
 - The app cannot independently verify account billing tier. A mistaken free-access confirmation could allow billable API usage; model-list validation does not establish that a generation call is free.
 - Provider responses are expected to contain CSV text. The app saves the response in `temp-csv/`, validates its headers/rows, creates a SQLite table with TEXT columns named from the CSV headers, and inserts the rows with parameterized values. It stores the database in the project root. On stage five the user can explicitly open the directory containing that database.
 - There is no backend server in the repository. Preparation and provider calls occur directly from the desktop app.
-- The legacy generic parser path is used only when no provider is set. It uses `RAWSTRAP_API_URL`, sends source text to that generic endpoint, accepts CSV directly or in JSON `csv`, `content`, or `text`, writes a CSV under `temp-csv/`, validates it, and saves JSON row records into SQLite `parsed_records`. It does not use `pre_payload` and is not provider-aware.
+- The legacy generic parser path is used only when no provider is set. It uses `TEXT_RELATION_PARSER_API_URL`, sends source text to that generic endpoint, accepts CSV directly or in JSON `csv`, `content`, or `text`, writes a CSV under `temp-csv/`, validates it, and saves JSON row records into SQLite `parsed_records`. It does not use `pre_payload` and is not provider-aware.
 - SQLite row fields are `source_text`, `row_number`, `record_json`, and UTC `created_at`. Do not infer other schema fields or promise an extraction schema.
 - Pillow renders the artwork at 4x and downsamples with Lanczos. Tkinter Entry, Text, menu, and status controls remain native widgets.
 
@@ -41,7 +41,7 @@ Continue work on RawSTRaP, a Python desktop app for preparing source text and tu
 
 ## Known gaps and next work
 
-- Provider-specific generation is implemented for the listed providers using their respective text endpoints. Do not make live provider calls during development checks. Before changing generation behavior, verify current provider/model request and response formats, billing expectations, and failure handling against official documentation. Do not route a selected provider key through `RAWSTRAP_API_URL`; that adapter remains separate and is not provider-aware.
+- Provider-specific generation is implemented for the listed providers using their respective text endpoints. Do not make live provider calls during development checks. Before changing generation behavior, verify current provider/model request and response formats, billing expectations, and failure handling against official documentation. Do not route a selected provider key through `TEXT_RELATION_PARSER_API_URL`; that adapter remains separate and is not provider-aware.
 - There is no agreed natural-language extraction schema. CSV headers define fields; rows are stored as JSON.
 - On 2026-10-29, Python compilation of `run.py`, `smoke_test.py`, and `python-scripts/` succeeded, and `smoke_test.py` completed all four module-import checks. The stage-six table preview change was also compiled and the smoke test passed. No live provider calls were made. The smoke test required registering dynamically loaded modules in `sys.modules` for compatibility with the current Python `dataclasses` implementation.
 - After updating Open File Location to open the SQLite database directory, `python-scripts/UI.py` compiled and all four offline module-import smoke checks passed. The GUI action was not manually exercised; no live provider calls were made.

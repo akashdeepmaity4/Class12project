@@ -49,7 +49,7 @@ def _draw_screen_art(
 	title_size: int = 35,
 ) -> int:
 	"""Render screen decoration and text at high resolution, then downsample."""
-	graphics = _load_module("rawstrap_ui_graphics", GRAPHICS_MODULE_PATH)
+	graphics = _load_module("text_relation_parser_ui_graphics", GRAPHICS_MODULE_PATH)
 	image = graphics.render_screen(
 		520, 555, title=title, subtitle=subtitle, buttons=buttons,
 		title_y=title_y, subtitle_y=subtitle_y, title_size=title_size,
@@ -63,7 +63,7 @@ class WelcomeFlow:
 
 	def __init__(self, root: tk.Tk) -> None:
 		self.root = root
-		self.root.title("RawSTRaP")
+		self.root.title("Text-Relation Parser")
 		self.root.geometry("520x555")
 		self.root.resizable(False, False)
 		self.root.configure(bg=BACKGROUND)
@@ -136,7 +136,7 @@ class WelcomeFlow:
 		if hover_index == self.welcome_hover:
 			return
 		self.welcome_hover = hover_index
-		image = _load_module("rawstrap_ui_graphics", GRAPHICS_MODULE_PATH).render_screen(
+		image = _load_module("text_relation_parser_ui_graphics", GRAPHICS_MODULE_PATH).render_screen(
 			520, 555,
 			title="WELCOME!",
 			subtitle="Choose an API provider to continue",
@@ -224,7 +224,7 @@ class WelcomeFlow:
 
 	def _validate_worker(self, provider: str, api_key: str) -> None:
 		try:
-			providers = _load_module("rawstrap_providers", PROVIDER_MODULE_PATH)
+			providers = _load_module("text_relation_parser_providers", PROVIDER_MODULE_PATH)
 			model_count, model_id = providers.validate_api_key(
 				provider, api_key, include_model=True
 			)
@@ -253,8 +253,8 @@ class WelcomeFlow:
 
 	def _open_ui(self, provider: str, api_key: str, model_id: str) -> None:
 		self.api_key = api_key
-		ui_module = _load_module("rawstrap_main_ui", UI_MODULE_PATH)
-		self.ui_app = ui_module.RawSTRaPApp(
+		ui_module = _load_module("text_relation_parser_main_ui", UI_MODULE_PATH)
+		self.ui_app = ui_module.TextRelationParserApp(
 			self.root,
 			provider=provider,
 			api_key=api_key,

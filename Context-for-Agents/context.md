@@ -2,12 +2,12 @@
 
 ## 1. Project Overview
 
-RawSTRaP (Raw Source Text to Relation Parser) is a Python desktop application built with Tkinter, Pillow, and SQLite. It has a provider key validation flow and a text sanitation and CSV-to-SQLite pipeline. Provider-specific CSV generation is implemented for the supported providers.
+Raw Source Text to Relation Parser is a Python desktop application built with Tkinter, Pillow, and SQLite. It has a provider key validation flow and a text sanitation and CSV-to-SQLite pipeline. Provider-specific CSV generation is implemented for the supported providers.
 
 ## 2. Repository Structure
 
 ```text
-RawSTRaP/
+Text-Relation Parser/
 |-- run.py                         # Provider selection, key check, UI handoff
 |-- requirements.txt               # Pillow dependency
 |-- smoke_test.py                  # Local offline smoke suite (ignored by Git)
@@ -37,7 +37,7 @@ The repository's `.gitignore` excludes generated files, environments, `temp-csv/
 - Current UI behavior: after key validation, the app selects a text-generation model from the provider's model list. Pressing PROCESS sanitizes the source, builds `self.prepared_payload`, asks for database and table names, and requires the user to confirm they verified free access for the selected key/model before sending. The app cannot independently verify billing tier; declining the confirmation sends nothing.
 - After successful processing, stage five offers CSV preview, Open File Location, and back navigation. Open File Location opens the directory containing the SQLite database and leaves the app on stage five. Preview opens stage six, a resizable read-only table of CSV rows and columns with scrollbars and a Back to Results control.
 - Provider pipeline: `providers.py` sends the prepared prompt to the selected provider and extracts generated CSV text. The UI saves the CSV under `temp-csv/`, validates it, and persists rows into a user-named SQLite table with TEXT columns based on the CSV headers.
-- Legacy generic pipeline: when no provider is set, the UI can send source text to `RAWSTRAP_API_URL`. `parser.py` accepts CSV text directly or inside JSON `csv`, `content`, or `text`, writes CSV under `temp-csv/`, validates rows, and stores each CSV row as JSON in SQLite table `parsed_records`. This generic path does not use the selected provider or prepend the provider prompt prefix.
+- Legacy generic pipeline: when no provider is set, the UI can send source text to `TEXT_RELATION_PARSER_API_URL`. `parser.py` accepts CSV text directly or inside JSON `csv`, `content`, or `text`, writes CSV under `temp-csv/`, validates rows, and stores each CSV row as JSON in SQLite table `parsed_records`. This generic path does not use the selected provider or prepend the provider prompt prefix.
 - SQLite uses parameterized values. The generic path stores `source_text`, `row_number`, `record_json`, and UTC `created_at`; the provider path creates table columns from CSV headers.
 
 There is no backend server in this repository. Source preparation and SQLite writes run locally in the desktop app. After the GUI free-access confirmation, a generation request is sent directly from the desktop app to the selected provider. API usage may be billable if the user's verification is incorrect; model-list validation cannot confirm cost status.

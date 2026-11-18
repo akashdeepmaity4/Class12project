@@ -11,7 +11,7 @@ The project is aimed at users who want to bridge the gap between natural languag
 
 ## Usage
 
-RawSTRaP is a Python desktop utility for transforming raw, unstructured text into a clean CSV dataset and then saving that dataset to a database. The app accepts pasted text, sends it through a selected AI provider, and converts the response into database-ready rows.
+Text-Relation Parser is a Python desktop utility for transforming raw, unstructured text into a clean CSV dataset and then saving that dataset to a database. The app accepts pasted text, sends it through a selected AI provider, and converts the response into database-ready rows.
 
 ### Data Pipeline
 

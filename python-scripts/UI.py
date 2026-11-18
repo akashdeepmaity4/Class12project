@@ -1,4 +1,4 @@
-"""Tkinter interface for RawSTRaP's API-key and text-parsing workflow."""
+"""Tkinter interface for Text-Relation Parser's API-key and text-parsing workflow."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def _load_parser_module() -> Any:
     """Load the sibling parser module once for sanitation and pipeline use."""
     global _PARSER_MODULE
     if _PARSER_MODULE is None:
-        spec = importlib.util.spec_from_file_location("rawstrap_ui_parser", PARSER_PATH)
+        spec = importlib.util.spec_from_file_location("text_relation_parser_ui_parser", PARSER_PATH)
         if spec is None or spec.loader is None:
             raise ImportError(f"Could not load parser module from {PARSER_PATH}")
         _PARSER_MODULE = importlib.util.module_from_spec(spec)
@@ -50,7 +50,7 @@ def _load_graphics_module() -> Any:
     """Load the high-resolution artwork helper once."""
     global _GRAPHICS_MODULE
     if _GRAPHICS_MODULE is None:
-        spec = importlib.util.spec_from_file_location("rawstrap_ui_graphics", GRAPHICS_PATH)
+        spec = importlib.util.spec_from_file_location("text_relation_parser_ui_graphics", GRAPHICS_PATH)
         if spec is None or spec.loader is None:
             raise ImportError(f"Could not load graphics module from {GRAPHICS_PATH}")
         _GRAPHICS_MODULE = importlib.util.module_from_spec(spec)
@@ -62,7 +62,7 @@ def _load_provider_module() -> Any:
     """Load the provider request adapters once."""
     global _PROVIDER_MODULE
     if _PROVIDER_MODULE is None:
-        spec = importlib.util.spec_from_file_location("rawstrap_ui_providers", PROVIDER_PATH)
+        spec = importlib.util.spec_from_file_location("text_relation_parser_ui_providers", PROVIDER_PATH)
         if spec is None or spec.loader is None:
             raise ImportError(f"Could not load provider module from {PROVIDER_PATH}")
         _PROVIDER_MODULE = importlib.util.module_from_spec(spec)
@@ -71,7 +71,7 @@ def _load_provider_module() -> Any:
     return _PROVIDER_MODULE
 
 
-class RawSTRaPApp:
+class TextRelationParserApp:
     """Own the welcome screen and coordinate the parsing pipeline."""
 
     def __init__(
@@ -84,7 +84,7 @@ class RawSTRaPApp:
     ) -> None:
         self.root = root
         self.on_back = on_back
-        self.root.title("RawSTRaP")
+        self.root.title("Text-Relation Parser")
         self.root.geometry("567x573" if api_key else "520x555")
         self.root.resizable(False, False)
         self.root.configure(bg=CANVAS_BACKGROUND)
@@ -185,7 +185,7 @@ class RawSTRaPApp:
         back_button = {"bounds": (221, 491, 346, 530), "label": "Go Back ←", "font_size": 12}
         process_art_id = self._set_art(
             canvas,
-            title="RawSTRaP",
+            title="Text-Relation Parser",
             subtitle="Paste the text you want to structure",
             title_y=88,
             subtitle_y=145,
@@ -253,7 +253,7 @@ class RawSTRaPApp:
         self.input_back_button_art["fill"] = "#f6b500" if hover_index == 1 else GOLD
         self._set_art(
             self.process_canvas,
-            title="RawSTRaP",
+            title="Text-Relation Parser",
             subtitle="Paste the text you want to structure",
             title_y=88,
             subtitle_y=145,
@@ -480,7 +480,7 @@ class RawSTRaPApp:
                 f"The sanitized source and prompt will be sent to {provider_label} using "
                 f"model {self.model_id}. Continue only if you have verified in the "
                 "provider console that this key and model are on a free tier and this "
-                "request will not incur charges. RawSTRaP cannot verify billing status.",
+                "request will not incur charges. Text-Relation Parser cannot verify billing status.",
                 parent=self.root,
             )
             if not confirmed_free:
@@ -522,8 +522,8 @@ class RawSTRaPApp:
             self.root.after(100, self._poll_pipeline_result)
             return
 
-        if not os.environ.get("RAWSTRAP_API_URL"):
-            self.status_label.config(text="Set RAWSTRAP_API_URL before processing.")
+        if not os.environ.get("TEXT_RELATION_PARSER_API_URL"):
+            self.status_label.config(text="Set TEXT_RELATION_PARSER_API_URL before processing.")
             return
 
         self.status_label.config(text="Sending text to the API…")
@@ -903,7 +903,7 @@ class RawSTRaPApp:
         self.process_button_art["fill"] = GOLD if enabled else "#b67f00"
         self._set_art(
             self.process_canvas,
-            title="RawSTRaP",
+            title="Text-Relation Parser",
             subtitle="Paste the text you want to structure",
             title_y=88,
             subtitle_y=145,
@@ -915,7 +915,7 @@ class RawSTRaPApp:
 def launch(provider: str = "", api_key: str = "", model_id: str = "") -> None:
     """Open the application, optionally with a validated provider session."""
     root = tk.Tk()
-    RawSTRaPApp(root, provider=provider, api_key=api_key, model_id=model_id)
+    TextRelationParserApp(root, provider=provider, api_key=api_key, model_id=model_id)
     root.mainloop()
 
 
