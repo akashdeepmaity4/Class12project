@@ -33,6 +33,7 @@ Text-Relation Parser is a Python desktop utility for transforming raw, unstructu
 
 ### Supported databases
 
+- Excel
 - SQLite
 - MySQL
 
