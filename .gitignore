@@ -22,3 +22,5 @@ test_*.py
 *_test.py
 to-show.md
 *.db
+context-for-agents
+context-for-agents/*
