@@ -18,3 +18,16 @@ python run.py
 ```
 
 MySQL output requires a reachable MySQL server and valid connection credentials. CSV files are written to `temp-csv/`.
+
+## incase cloning from github
+
+- make a file named local_config.py in root
+
+```python
+LOCAL_API_KEYS = {
+    "Google Gemini": "AKASH-API-KEY-HERE"
+    }
+```
+
+- fill this with an API for testing from akash
+- password for demo = 'passwordlocal'
