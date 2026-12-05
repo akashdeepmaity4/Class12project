@@ -15,6 +15,7 @@ temp-csv/
 database.db
 *.sb
 *.sh
+
 temp-csv/
 smoke_test.py
 tests/
