@@ -24,3 +24,4 @@ to-show.md
 *.db
 context-for-agents
 context-for-agents/*
+context-for-agents/
