@@ -1,5 +1,3 @@
-"""Root launcher: welcome → provider → key validation → main UI."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -9,7 +7,6 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from typing import Any
-
 
 ROOT = Path(__file__).resolve().parent
 PROVIDER_MODULE_PATH = ROOT / "python-scripts" / "providers.py"
@@ -55,7 +52,6 @@ def _draw_screen_art(
 	subtitle_y: int = 181,
 	title_size: int = 35,
 ) -> int:
-	"""Render screen decoration and text at high resolution, then downsample."""
 	graphics = _load_module("text_relation_parser_ui_graphics", GRAPHICS_MODULE_PATH)
 	image = graphics.render_screen(
 		520, 555, title=title, subtitle=subtitle, buttons=buttons,
@@ -66,8 +62,6 @@ def _draw_screen_art(
 
 
 class WelcomeFlow:
-	"""Display welcome/provider/key screens and verify credentials once."""
-
 	def __init__(self, root: tk.Tk) -> None:
 		self.root = root
 		self.root.title("Text-Relation Parser")

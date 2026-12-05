@@ -1,15 +1,9 @@
-"""Supersampled Pillow artwork for smooth Tkinter screens."""
-
-# I made this to render the UI without aliasing.
-
 from __future__ import annotations
 
 import os
 from pathlib import Path
 from typing import Any
-
 from PIL import Image, ImageDraw, ImageFont, ImageTk
-
 
 SCALE = 4
 GOLD = "#e3a004"
@@ -17,7 +11,6 @@ HOVER_GOLD = "#f6b500"
 INK = "#111111"
 PANEL = "#b0b0b0"
 BACKGROUND = "#121212"
-
 
 def _font(name: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """Load a Windows UI font, falling back cleanly if it is unavailable."""
@@ -50,12 +43,7 @@ def render_artwork(
     title_font: str = "display",
     footer: str = "",
 ) -> Image.Image:
-    '''
-    
-    Render screen artwork above target resolution and downsample smoothly.
-    
 
-    '''
     image = Image.new("RGB", (width * SCALE, height * SCALE), BACKGROUND)
     draw = ImageDraw.Draw(image)
 
@@ -126,11 +114,8 @@ def render_artwork(
             (px(width // 2), px(height - 44)), footer,
             font=_font("body", 10), fill=GOLD, anchor="mm",
         )
-
     image = image.resize((width, height), Image.Resampling.LANCZOS)
     return image
-
-
 def render_screen(
     width: int,
     height: int,

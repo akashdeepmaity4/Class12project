@@ -1,5 +1,3 @@
-"""Tkinter interface for Text-Relation Parser's API-key and text-parsing workflow."""
-
 from __future__ import annotations
 
 import importlib.util
@@ -13,7 +11,6 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Any, Callable
-
 
 PARSER_PATH = Path(__file__).with_name("parser.py")
 GRAPHICS_PATH = Path(__file__).with_name("ui_graphics.py")
@@ -33,7 +30,6 @@ CANVAS_BACKGROUND = "#eef0f4"
 
 
 def _load_parser_module() -> Any:
-    """Load the sibling parser module once for sanitation and pipeline use."""
     global _PARSER_MODULE
     if _PARSER_MODULE is None:
         spec = importlib.util.spec_from_file_location("text_relation_parser_ui_parser", PARSER_PATH)
@@ -45,7 +41,6 @@ def _load_parser_module() -> Any:
 
 
 def _load_graphics_module() -> Any:
-    """Load the high-resolution artwork helper once."""
     global _GRAPHICS_MODULE
     if _GRAPHICS_MODULE is None:
         spec = importlib.util.spec_from_file_location("text_relation_parser_ui_graphics", GRAPHICS_PATH)
@@ -57,7 +52,6 @@ def _load_graphics_module() -> Any:
 
 
 def _load_provider_module() -> Any:
-    """Load the provider request adapters once."""
     global _PROVIDER_MODULE
     if _PROVIDER_MODULE is None:
         spec = importlib.util.spec_from_file_location("text_relation_parser_ui_providers", PROVIDER_PATH)
@@ -70,8 +64,6 @@ def _load_provider_module() -> Any:
 
 
 class TextRelationParserApp:
-    """Own the welcome screen and coordinate the parsing pipeline."""
-
     def __init__(
         self,
         root: tk.Tk,
@@ -277,7 +269,6 @@ class TextRelationParserApp:
         canvas.tag_bind(art_id, "<Motion>", self._landing_motion)
 
     def _draw_database_choice_screen(self) -> None:
-        """Choose CSV output or CSV output with a MySQL copy."""
         for child in self.root.winfo_children():
             child.destroy()
 
@@ -309,7 +300,6 @@ class TextRelationParserApp:
                 self._draw_main_screen()
 
     def _ask_mysql_connection_options(self) -> dict[str, Any] | None:
-        """Collect MySQL connection settings without persisting the password."""
         host = simpledialog.askstring(
             "MySQL connection",
             "MySQL host [localhost]:",
@@ -410,11 +400,9 @@ class TextRelationParserApp:
         self._render_landing_art()
 
     def _open_text_entry(self) -> None:
-        """Open the text-entry step after the user chooses Talk it out."""
         self._draw_input_screen(source=self.source)
 
     def _upload_text_file(self) -> None:
-        """Load a UTF-8 text file into the existing text-entry step."""
         selected_file = filedialog.askopenfilename(
             parent=self.root,
             title="Choose a text file",

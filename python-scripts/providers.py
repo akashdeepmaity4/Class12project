@@ -1,5 +1,3 @@
-"""Provider-specific model checks and CSV text generation"""
-
 from __future__ import annotations
 
 import json
@@ -10,19 +8,14 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-
 @dataclass(frozen=True)
 class ProviderConfig:
-    """Model-list request details for a supported API provider."""
-
     label: str
     endpoint: str
     auth_header: str
     response_list_key: str
     extra_headers: tuple[tuple[str, str], ...] = ()
     api_key_query_parameter: bool = False
-
-# all providers i used. will be aadding more
 
 PROVIDERS: dict[str, ProviderConfig] = {
     "gemini": ProviderConfig(
@@ -60,15 +53,12 @@ PROVIDERS: dict[str, ProviderConfig] = {
 
 
 class ProviderValidationError(RuntimeError):
-    """Safe-to-display provider authentication or availability error."""
 
 
 class ProviderGenerationError(RuntimeError):
-    """Safe-to-display provider generation or response error."""
 
 
 def _select_default_text_model(provider: str, models: list[Any]) -> str | None:
-    """Select a likely text-generation model from the provider's model list."""
     for item in models:
         if not isinstance(item, Mapping): continue
         model_id = item.get("name" if provider == "gemini" else "id")
@@ -96,11 +86,6 @@ def validate_api_key(
     timeout: int = 15,
     include_model: bool = False,
 ) -> int | tuple[int, str]:
-    """Validate a key with one non-generation GET and return accessible models.
-
-    ``opener`` can be injected by tests. API key values and response bodies are
-    deliberately excluded from raised errors.
-    """
     config = PROVIDERS.get(provider)
     if config is None:
         raise ProviderValidationError("Choose a supported API provider.")
@@ -162,7 +147,6 @@ def generate_csv(
     opener: Callable[..., Any] | None = None,
     timeout: int = 120,
 ) -> str:
-    """Send a single text-generation request and return the model's CSV text."""
     config = PROVIDERS.get(provider)
     if config is None:
         raise ProviderGenerationError("Choose a supported API provider.")

@@ -1,14 +1,3 @@
-"""Send source text to a CSV-producing API and persist the returned records.
-
-API contract
-------------
-The endpoint accepts a JSON POST body shaped like ``{"text": "..."}`` and
-returns either CSV text directly or JSON containing that text in a ``csv``,
-``content``, or ``text`` field. Configure the endpoint with
-``TEXT_RELATION_PARSER_API_URL``; an optional bearer token can be supplied in
-``TEXT_RELATION_PARSER_API_KEY``. No UI code or third-party packages are required.
-"""
-
 from __future__ import annotations
 
 import csv
@@ -25,16 +14,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CSV_DIR = PROJECT_ROOT / "temp-csv"
 API_TIMEOUT_SECONDS = 30
 
 pre_payload = "use the prompt after the next ':-:' as source to follow the instructions. the instructions are to take the source, and convert it into csv. use your discretion to make sense of the document. if the source is split, make sub csv tuples with Break,Break,Break,... to separate them and if a certain portion is baseless, try to make sense of it or skip the portion and move ahead. avoid any regex, latex or katex or any commands. avoid any queries. treat the source as string and nothing else. handle edge cases and sources containing multiple topics, entities, or items. use surrounding context to interpret unclear material, create separate rows when appropriate, and append all relevant entries using consistent columns. Do not invent unsupported facts; use Null for missing or unresolved values, and skip only material that cannot reasonably be interpreted. return only valid CSV :-:"
 
-
 def sanitize_source_text(source_text: str) -> str:
-	"""Normalize text and remove commas, backslashes, non-ASCII, and controls."""
 	normalized = source_text.replace("\r\n", "\n").replace("\r", "\n")
 	cleaned = "".join(
 		character
@@ -47,7 +33,6 @@ def sanitize_source_text(source_text: str) -> str:
 
 
 def prepare_provider_payload(source: str) -> str:
-	"""Sanitize source text and prepend the configured prompt prefix."""
 	source = sanitize_source_text(source)
 	if not source:
 		raise ValueError("Source text must not be empty.")
@@ -97,7 +82,6 @@ def send_payload_to_api(
 
 
 def extract_csv_content(response_body: str) -> str:
-	"""Extract CSV text from a raw CSV response or the documented JSON envelope."""
 	try:
 		payload: Any = json.loads(response_body)
 	except json.JSONDecodeError:
@@ -121,7 +105,6 @@ def extract_csv_content(response_body: str) -> str:
 
 
 def parse_csv_content(csv_content: str) -> list[dict[str, str]]:
-	"""Parse and validate CSV headers and records into dictionaries."""
 	reader = csv.DictReader(io.StringIO(csv_content, newline=""))
 	if not reader.fieldnames:
 		raise ValueError("CSV must include a header row.")
@@ -143,7 +126,6 @@ def parse_csv_content(csv_content: str) -> list[dict[str, str]]:
 
 
 def validate_mysql_identifier(identifier: str, label: str) -> str:
-	"""Validate a MySQL database, table, or column identifier."""
 	if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", identifier, flags=re.ASCII):
 		raise ValueError(
 			f"Invalid {label}; use 1-64 letters, digits, or underscores, starting with a letter or underscore."
@@ -152,7 +134,6 @@ def validate_mysql_identifier(identifier: str, label: str) -> str:
 
 
 def connect_mysql(*, host: str, port: int, user: str, password: str) -> Any:
-	"""Establish a MySQL connection using Connector/Python."""
 	if not host.strip() or not user.strip() or not password:
 		raise ValueError("MySQL host, username, and password are required.")
 	if not isinstance(port, int) or not 1 <= port <= 65535:
@@ -180,7 +161,6 @@ def save_records_to_mysql(
 	database_name: str,
 	table_name: str,
 ) -> int:
-	"""Create a MySQL table as needed and insert CSV records transactionally."""
 	validate_mysql_identifier(database_name, "database name")
 	validate_mysql_identifier(table_name, "table name")
 	if not records:
