@@ -5,6 +5,7 @@ __pycache__
 venv/
 .venv/
 .env
+local_config.py
 .DS_Store
 .vscode/
 .idea/
@@ -12,7 +13,6 @@ venv/
 logs/
 desktop.ini
 temp-csv/
-database.db
 *.sb
 *.sh
 
@@ -22,7 +22,3 @@ tests/
 test_*.py
 *_test.py
 to-show.md
-*.db
-context-for-agents
-context-for-agents/*
-context-for-agents/

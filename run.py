@@ -26,6 +26,13 @@ PROVIDER_OPTIONS = (
 	("Anthropic Claude", "anthropic"),
 	("Groq-hosted Llama", "groq"),
 )
+LOCAL_KEY_TRIGGER = "passwordlocal"
+LOCAL_KEY_PROVIDER = "Google Gemini"
+
+try:
+	from local_config import LOCAL_API_KEYS
+except ImportError:
+	LOCAL_API_KEYS: dict[str, str] = {}
 
 
 def _load_module(module_name: str, module_path: Path) -> Any:
@@ -213,6 +220,14 @@ class WelcomeFlow:
 			self.status_label.config(text="Enter an API key to continue.")
 			self.key_entry.focus_set()
 			return
+		if self.provider == "gemini" and api_key == LOCAL_KEY_TRIGGER:
+			api_key = LOCAL_API_KEYS.get(LOCAL_KEY_PROVIDER, "").strip()
+			if not api_key or api_key == "YOUR_ACTUAL_API_KEY_HERE":
+				self.status_label.config(
+					text=f"Set {LOCAL_KEY_PROVIDER}'s key in local_config.py to use the local shortcut."
+				)
+				self.key_entry.focus_set()
+				return
 
 		self.validating = True
 		self.validation_canvas.itemconfigure(self.validation_button, state="disabled")

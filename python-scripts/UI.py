@@ -6,7 +6,6 @@ import importlib.util
 import csv
 import os
 import queue
-import re
 import subprocess
 import sys
 import threading
@@ -16,7 +15,6 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from typing import Any, Callable
 
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 PARSER_PATH = Path(__file__).with_name("parser.py")
 GRAPHICS_PATH = Path(__file__).with_name("ui_graphics.py")
 PROVIDER_PATH = Path(__file__).with_name("providers.py")
@@ -92,7 +90,7 @@ class TextRelationParserApp:
         self.provider = provider
         self.api_key = api_key
         self.model_id = model_id
-        self.database_backend = "sqlite"
+        self.database_backend = "csv"
         self.mysql_config: dict[str, Any] | None = None
         self.source = ""
         self.prepared_payload = ""
@@ -279,20 +277,20 @@ class TextRelationParserApp:
         canvas.tag_bind(art_id, "<Motion>", self._landing_motion)
 
     def _draw_database_choice_screen(self) -> None:
-        """Choose local SQLite storage or a MySQL-backed workflow."""
+        """Choose CSV output or CSV output with a MySQL copy."""
         for child in self.root.winfo_children():
             child.destroy()
 
         canvas = self._draw_shell()
         art_id = self._set_art(
             canvas,
-            title="CHOOSE DATABASE",
+            title="CHOOSE OUTPUT",
             subtitle="Select where your structured data will be stored",
             title_y=113,
             subtitle_y=181,
             title_size=27,
             buttons=(
-                {"bounds": (172, 292, 407, 338), "label": "SQLite", "font_size": 15},
+                {"bounds": (172, 292, 407, 338), "label": "CSV", "font_size": 15},
                 {"bounds": (172, 350, 407, 397), "label": "MySQL", "font_size": 15},
             ),
         )
@@ -300,7 +298,7 @@ class TextRelationParserApp:
 
     def _database_choice_click(self, event: tk.Event) -> None:
         if 172 <= event.x <= 407 and 292 <= event.y <= 338:
-            self.database_backend = "sqlite"
+            self.database_backend = "csv"
             self.mysql_config = None
             self._draw_main_screen()
         elif 172 <= event.x <= 407 and 350 <= event.y <= 397:
@@ -469,11 +467,11 @@ class TextRelationParserApp:
             storage = (
                 self._ask_mysql_storage_options(parser)
                 if self.database_backend == "mysql"
-                else self._ask_storage_options(parser)
+                else ("", "")
             )
             if storage is None:
                 return
-            database_path, table_name = storage
+            database_name, table_name = storage
             provider_label = _load_provider_module().PROVIDERS[self.provider].label
             confirmed_free = messagebox.askyesno(
                 "Confirm free API access",
@@ -486,20 +484,9 @@ class TextRelationParserApp:
             if not confirmed_free:
                 self.status_label.config(text="No request was sent.")
                 return
-            existing_storage = (
-                Path(database_path).exists()
-                if self.database_backend == "sqlite"
-                else True
-            )
-            if existing_storage and not messagebox.askyesno(
-                "Confirm database save",
-                (
-                    "This database file already exists. Rows will be added to the selected "
-                    "table; existing rows will not be replaced. Continue?"
-                    if self.database_backend == "sqlite"
-                    else "Rows will be added to the selected MySQL table and the local SQLite "
-                    "mirror. Existing rows will not be replaced. Continue?"
-                ),
+            if self.database_backend == "mysql" and not messagebox.askyesno(
+                "Confirm MySQL save",
+                "Rows will be added to the selected MySQL table. Existing rows will not be replaced. Continue?",
                 parent=self.root,
             ):
                 return
@@ -512,7 +499,7 @@ class TextRelationParserApp:
                 args=(
                     source,
                     self.prepared_payload,
-                    database_path,
+                    database_name,
                     table_name,
                     self.database_backend,
                     self.mysql_config,
@@ -536,43 +523,8 @@ class TextRelationParserApp:
         ).start()
         self.root.after(100, self._poll_pipeline_result)
 
-    def _ask_storage_options(self, parser: Any) -> tuple[Path, str] | None:
-        """Collect a database filename and table name from GUI dialogs."""
-        database_name = simpledialog.askstring(
-            "Database name",
-            "Name the SQLite database (letters, numbers, spaces, dots, underscores, or hyphens):",
-            parent=self.root,
-        )
-        if database_name is None:
-            return None
-        database_name = database_name.strip()
-        if database_name.lower().endswith(".db"):
-            database_name = database_name[:-3]
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9 _.-]{0,63}", database_name, flags=re.ASCII):
-            messagebox.showerror(
-                "Invalid database name",
-                "Use 1-64 letters, numbers, spaces, dots, underscores, or hyphens; begin with a letter or number.",
-                parent=self.root,
-            )
-            return None
-
-        table_name = simpledialog.askstring(
-            "Table name",
-            "Name the table (start with a letter or underscore; use only letters, numbers, and underscores):",
-            parent=self.root,
-        )
-        if table_name is None:
-            return None
-        table_name = table_name.strip()
-        try:
-            parser.validate_table_name(table_name)
-        except ValueError as error:
-            messagebox.showerror("Invalid table name", str(error), parent=self.root)
-            return None
-        return PROJECT_ROOT / f"{database_name}.db", table_name
-
-    def _ask_mysql_storage_options(self, parser: Any) -> tuple[Path, str] | None:
-        """Collect validated MySQL database/table names and the SQLite mirror path."""
+    def _ask_mysql_storage_options(self, parser: Any) -> tuple[str, str] | None:
+        """Collect validated MySQL database and table names."""
         database_name = simpledialog.askstring(
             "MySQL database name",
             "Database name (1-64 letters, numbers, or underscores; start with a letter or underscore):",
@@ -601,15 +553,15 @@ class TextRelationParserApp:
         except ValueError as error:
             messagebox.showerror("Invalid table name", str(error), parent=self.root)
             return None
-        return PROJECT_ROOT / f"{database_name}.db", table_name
+        return database_name, table_name
 
     def _run_provider_pipeline_worker(
         self,
         source: str,
         payload: str,
-        database_path: Path,
+        database_name: str,
         table_name: str,
-        database_backend: str = "sqlite",
+        database_backend: str = "csv",
         mysql_config: dict[str, Any] | None = None,
     ) -> None:
         connection = None
@@ -625,19 +577,15 @@ class TextRelationParserApp:
             result = parser.save_provider_csv(
                 source,
                 csv_response,
-                database_path=database_path,
-                table_name=table_name,
             )
-            if connection is not None:
+            if database_backend == "mysql":
                 parser.save_records_to_mysql(
                     connection,
                     result["records"],
-                    database_name=database_path.stem,
+                    database_name=database_name,
                     table_name=table_name,
                 )
-            result["database_path"] = database_path
-            result["table_name"] = table_name
-            result["database_backend"] = database_backend
+                result["database_name"] = database_name
             self._result_queue.put((True, result))
         except Exception as error:
             self._result_queue.put((False, str(error)))
@@ -667,20 +615,13 @@ class TextRelationParserApp:
 
         self.status_label.config(
             text=(
-                f"Saved {result['record_count']} row(s) to {result['table_name']} "
-                f"in {Path(result['database_path']).name}."
-                if "database_path" in result
+                f"Saved {result['record_count']} row(s) to MySQL table "
+                f"{result['database_name']}.{result['table_name']} and "
+                f"CSV {Path(result['csv_path']).name}."
+                if "database_name" in result
                 else f"Saved {result['record_count']} row(s). CSV: {Path(result['csv_path']).name}"
             )
         )
-        parser = _load_parser_module()
-        self.result_database_path = Path(
-            result.get("database_path", parser.DEFAULT_DATABASE)
-        )
-        if "table_name" in result:
-            self.result_table_name = result["table_name"]
-        elif hasattr(self, "result_table_name"):
-            del self.result_table_name
         self._draw_success_screen(Path(result["csv_path"]))
 
     def _draw_success_screen(self, csv_path: Path) -> None:
@@ -742,31 +683,18 @@ class TextRelationParserApp:
         self._render_success_art(self.success_canvas)
 
     def _preview_result_file(self) -> None:
-        """Preview provider rows from the local SQLite database mirror."""
+        """Preview rows from the saved CSV file."""
         parser = _load_parser_module()
-        if hasattr(self, "result_table_name"):
-            try:
-                records = parser.load_sqlite_table(
-                    self.result_database_path, self.result_table_name
-                )
-            except Exception as error:
-                messagebox.showerror(
-                    "Could not preview database",
-                    f"The SQLite database could not be displayed.\n\n{error}",
-                    parent=self.root,
-                )
-                return
-        else:
-            try:
-                content = self.result_csv_path.read_text(encoding="utf-8-sig")
-                records = parser.parse_csv_content(content)
-            except (OSError, UnicodeError, csv.Error, ValueError) as error:
-                messagebox.showerror(
-                    "Could not preview file",
-                    f"The result CSV could not be displayed as a table.\n\n{error}",
-                    parent=self.root,
-                )
-                return
+        try:
+            content = self.result_csv_path.read_text(encoding="utf-8-sig")
+            records = parser.parse_csv_content(content)
+        except (OSError, UnicodeError, csv.Error, ValueError) as error:
+            messagebox.showerror(
+                "Could not preview file",
+                f"The result CSV could not be displayed as a table.\n\n{error}",
+                parent=self.root,
+            )
+            return
         self._draw_preview_table(records)
 
     def _draw_preview_table(self, records: list[dict[str, str]]) -> None:
@@ -880,11 +808,11 @@ class TextRelationParserApp:
         self._draw_success_screen(self.result_csv_path)
 
     def _open_result_location(self) -> None:
-        """Open the directory containing the database created by processing."""
+        """Open the directory containing the saved CSV file."""
         try:
-            database_directory = self.result_database_path.parent
+            database_directory = self.result_csv_path.parent
             if not database_directory.is_dir():
-                raise FileNotFoundError(f"Database directory not found: {database_directory}")
+                raise FileNotFoundError(f"CSV directory not found: {database_directory}")
             if sys.platform == "win32":
                 os.startfile(database_directory)  # type: ignore[attr-defined]
             elif sys.platform == "darwin":
