@@ -8,8 +8,10 @@ import subprocess
 import sys
 import threading
 import tkinter as tk
+from types import SimpleNamespace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter_unblur import Tk as DpiTk
 from typing import Any, Callable
 
 PARSER_PATH = Path(__file__).with_name("parser.py")
@@ -23,10 +25,40 @@ TEXT_DOCUMENT_EXTENSIONS = {
 _PARSER_MODULE: Any | None = None
 _GRAPHICS_MODULE: Any | None = None
 _PROVIDER_MODULE: Any | None = None
-GOLD = "#efa900"
-INK = "#111111"
-PANEL = "#b0b0b0"
-CANVAS_BACKGROUND = "#eef0f4"
+GOLD = "#fffdde"
+INK = "#242424"
+PANEL = "#1b1b1b"
+CANVAS_BACKGROUND = "#121212"
+BLUE = "#275bef"
+TEXT = "#ededed"
+WINDOW_WIDTH = 1200
+WINDOW_HEIGHT = 780
+BASE_WIDTH = 567
+BASE_HEIGHT = 573
+
+
+def _scale_geometry(root: tk.Tk, geometry: str) -> str:
+    return root.scale_geometry(geometry) if hasattr(root, "scale_geometry") else geometry
+
+
+def _scale_value(root: tk.Tk, value: int) -> int:
+    return root.scale_value(value) if hasattr(root, "scale_value") else value
+
+
+def _place_canvas(canvas: tk.Canvas, x: int, y: int, width: int, height: int, window: tk.Widget) -> int:
+    sx, sy = WINDOW_WIDTH / BASE_WIDTH, WINDOW_HEIGHT / BASE_HEIGHT
+    return canvas.create_window(round(x * sx), round(y * sy),
+                                width=round(width * sx), height=round(height * sy), window=window)
+
+
+def _bind_canvas(canvas: tk.Canvas, sequence: str, handler: Callable[..., Any]) -> None:
+    def dispatch(event: tk.Event) -> None:
+        mapped = SimpleNamespace(
+            x=round(event.x * BASE_WIDTH / WINDOW_WIDTH),
+            y=round(event.y * BASE_HEIGHT / WINDOW_HEIGHT),
+        )
+        handler(mapped)
+    canvas.bind(sequence, dispatch)
 
 
 def _load_parser_module() -> Any:
@@ -75,8 +107,9 @@ class TextRelationParserApp:
         self.root = root
         self.on_back = on_back
         self.root.title("Text-Relation Parser")
-        self.root.geometry("567x573" if api_key else "520x555")
-        self.root.resizable(False, False)
+        self.root.geometry(_scale_geometry(self.root, "1280x820"))
+        self.root.minsize(_scale_value(self.root, 960), _scale_value(self.root, 680))
+        self.root.resizable(True, True)
         self.root.configure(bg=CANVAS_BACKGROUND)
 
         self.provider = provider
@@ -93,60 +126,118 @@ class TextRelationParserApp:
             self._draw_welcome_screen()
 
     def _draw_shell(self) -> tk.Canvas:
-        self.root.geometry("567x573")
-        canvas = tk.Canvas(
-            self.root,
-            width=567,
-            height=573,
-            bg=CANVAS_BACKGROUND,
-            highlightthickness=0,
-        )
+        canvas = tk.Canvas(self.root, bg=CANVAS_BACKGROUND, highlightthickness=0)
         canvas.pack(fill="both", expand=True)
         return canvas
 
+    def _build_form(self, title: str, subtitle: str, step: str) -> tk.Frame:
+        for child in self.root.winfo_children():
+            child.destroy()
+        shell = tk.Frame(self.root, bg=CANVAS_BACKGROUND)
+        shell.pack(fill="both", expand=True)
+        rail = tk.Frame(shell, bg="#181818", width=235, padx=26, pady=30,
+                        highlightthickness=1, highlightbackground="#303030")
+        rail.pack(side="left", fill="y")
+        rail.pack_propagate(False)
+        tk.Label(rail, text="WORKFLOW", bg="#181818", fg="#888888",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(8, 10))
+        tk.Label(rail, text=step, bg="#242424", fg=GOLD, anchor="w", padx=12, pady=11,
+                 font=("Segoe UI", 10, "bold")).pack(fill="x")
+        tk.Frame(rail, bg="#383838", height=1).pack(fill="x", pady=24)
+        tk.Label(rail, text="PRIVATE WORKSPACE", bg="#181818", fg="#a6a6a6",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w")
+
+        main = tk.Frame(shell, bg=CANVAS_BACKGROUND, padx=38, pady=30)
+        main.pack(side="left", fill="both", expand=True)
+        header = tk.Frame(main, bg="#242424", padx=28, pady=22,
+                          highlightthickness=1, highlightbackground="#383838")
+        header.pack(fill="x", pady=(0, 24))
+        tk.Label(header, text=title, bg="#242424", fg=TEXT,
+                 font=("Segoe UI", 24, "bold")).pack(anchor="w")
+        tk.Label(header, text=subtitle, bg="#242424", fg="#a6a6a6",
+                 font=("Segoe UI", 11)).pack(anchor="w", pady=(5, 0))
+        content = tk.Frame(main, bg=CANVAS_BACKGROUND)
+        content.pack(fill="both", expand=True)
+        return content
+
+    @staticmethod
+    def _form_button(parent: tk.Widget, label: str, command: Callable[[], Any],
+                     secondary: bool = False) -> tk.Button:
+        return tk.Button(
+            parent, text=label, command=command,
+            bg="#303030" if secondary else BLUE, fg=GOLD if secondary else TEXT,
+            activebackground="#404040" if secondary else "#1b4cdb",
+            activeforeground=GOLD if secondary else TEXT,
+            relief="flat", bd=0, padx=22, pady=12,
+            font=("Segoe UI", 10, "bold"), cursor="hand2",
+            highlightthickness=1, highlightbackground="#454545" if secondary else BLUE,
+        )
+
+    @staticmethod
+    def _form_card(parent: tk.Widget) -> tk.Frame:
+        card = tk.Frame(parent, bg="#242424", padx=28, pady=26,
+                        highlightthickness=1, highlightbackground="#383838")
+        card.pack(fill="x", anchor="nw")
+        return card
+
     def _set_art(self, canvas: tk.Canvas, **options: Any) -> int:
-        """Render and attach smooth, supersampled screen artwork."""
-        image = _load_graphics_module().render_screen(567, 573, **options)
+        """Render the dark shell and place real Tk buttons over the artwork."""
+        buttons = options.pop("buttons", ())
+        for key in ("title_y", "subtitle_y"):
+            if key in options:
+                options[key] = round(options[key] * WINDOW_HEIGHT / BASE_HEIGHT)
+        if "title_size" in options:
+            options["title_size"] = round(options["title_size"] * 1.35)
+        image = _load_graphics_module().render_screen(WINDOW_WIDTH, WINDOW_HEIGHT, **options)
         canvas.art_image = image
         if hasattr(canvas, "art_item"):
             canvas.itemconfigure(canvas.art_item, image=image)
-            return canvas.art_item
-        canvas.art_item = canvas.create_image(0, 0, image=image, anchor="nw")
+        else:
+            canvas.art_item = canvas.create_image(0, 0, image=image, anchor="nw")
+        for control in getattr(canvas, "native_controls", []):
+            control.destroy()
+        canvas.native_controls = []
+        for spec in buttons:
+            x1, y1, x2, y2 = spec["bounds"]
+            sx, sy = WINDOW_WIDTH / BASE_WIDTH, WINDOW_HEIGHT / BASE_HEIGHT
+            x1, x2 = round(x1 * sx), round(x2 * sx)
+            y1, y2 = round(y1 * sy), round(y2 * sy)
+            label = spec.get("label", "")
+            secondary = label.startswith("Go Back") or label == "Exit"
+            button = tk.Button(
+                canvas, text=label,
+                command=lambda x=(x1 + x2) // 2, y=(y1 + y2) // 2:
+                    canvas.event_generate("<Button-1>", x=x, y=y),
+                bg="#303030" if secondary else BLUE,
+                fg=GOLD if secondary else TEXT,
+                activebackground="#3a3a3a" if secondary else "#1748d7",
+                activeforeground=GOLD if secondary else TEXT,
+                relief="flat", bd=0, highlightthickness=1,
+                highlightbackground="#4a4a4a" if secondary else BLUE,
+                font=("Segoe UI", 10, "bold"), cursor="hand2",
+            )
+            canvas.create_window((x1 + x2) // 2, (y1 + y2) // 2,
+                                 width=x2 - x1, height=y2 - y1, window=button)
+            canvas.native_controls.append(button)
         return canvas.art_item
 
     def _draw_welcome_screen(self) -> None:
-        canvas = self._draw_shell()
-        canvas.art_image = _load_graphics_module().render_screen(
-            567,
-            573,
-            title="WELCOME!",
-            subtitle="Enter an API Key to continue",
-            title_y=113,
-            subtitle_y=181,
-            title_size=35,
-            buttons=(
-                {"bounds": (172, 402, 407, 449), "label": "Continue", "font_size": 15},
-                {"bounds": (221, 464, 346, 503), "label": "Go Back ←", "font_size": 12},
-            ),
-        )
-        canvas.create_image(0, 0, image=canvas.art_image, anchor="nw")
-
-        entry_border = tk.Frame(self.root, bg=GOLD, padx=8, pady=8)
+        content = self._build_form("Raw Source Text to Relation Parser", "Enter an API key to begin a session.", "Connect provider")
+        card = self._form_card(content)
+        tk.Label(card, text="API key", bg="#242424", fg=TEXT,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 8))
         self.key_entry = tk.Entry(
-            entry_border,
+            card,
             show="•",
-            relief="flat",
-            bd=0,
-            bg=INK,
-            fg=GOLD,
+            relief="flat", bd=0, bg="#303030", fg=TEXT,
             insertbackground=GOLD,
-            font=("Segoe UI", 14),
+            font=("Segoe UI", 12),
         )
-        self.key_entry.pack(fill="both", expand=True)
-        canvas.create_window(283, 327, width=350, height=52, window=entry_border)
-
-        art_id = canvas.find_all()[0]
-        canvas.tag_bind(art_id, "<Button-1>", self._welcome_art_click)
+        self.key_entry.pack(fill="x", ipady=12)
+        actions = tk.Frame(card, bg="#242424")
+        actions.pack(anchor="w", pady=(20, 0))
+        self._form_button(actions, "Continue", self._accept_api_key).pack(side="left")
+        self._form_button(actions, "Go Back ←", self.root.destroy, secondary=True).pack(side="left", padx=(10, 0))
         self.key_entry.bind("<Return>", lambda _event: self._accept_api_key())
         self.key_entry.focus_set()
 
@@ -167,55 +258,40 @@ class TextRelationParserApp:
         self._draw_input_screen()
 
     def _draw_input_screen(self, source: str = "") -> None:
-        for child in self.root.winfo_children():
-            child.destroy()
-
-        canvas = self._draw_shell()
-        process_button = {"bounds": (172, 438, 407, 482), "label": "PROCESS", "font_size": 13}
-        back_button = {"bounds": (221, 491, 346, 530), "label": "Go Back ←", "font_size": 12}
-        process_art_id = self._set_art(
-            canvas,
-            title="Text-Relation Parser",
-            subtitle="Paste the text you want to structure",
-            title_y=88,
-            subtitle_y=145,
-            title_size=30,
-            buttons=(process_button, back_button),
-        )
-
-        text_border = tk.Frame(self.root, bg=GOLD, padx=5, pady=5)
+        content = self._build_form("Text-Relation Parser", "Paste the text you want to structure", "Prepare text")
+        card = self._form_card(content)
+        tk.Label(card, text="SOURCE TEXT", bg="#242424", fg="#a6a6a6",
+                 font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 10))
         self.source_text = tk.Text(
-            text_border,
+            card,
             wrap="word",
             relief="flat",
             bd=0,
-            bg=INK,
-            fg="#f5f5f5",
+            bg="#303030",
+            fg=TEXT,
             insertbackground=GOLD,
-            font=("Segoe UI", 11),
-            padx=8,
-            pady=8,
+            font=("Segoe UI", 12), padx=14, pady=14,
+            height=15,
         )
         self.source_text.pack(fill="both", expand=True)
-        canvas.create_window(283, 285, width=350, height=208, window=text_border)
 
         self.status_label = tk.Label(
-            self.root,
+            card,
             text=f"Selected model: {self.model_id}" if self.provider else "",
-            bg=INK,
-            fg=GOLD,
-            font=("Georgia", 9),
-            wraplength=340,
+            bg="#242424", fg="#a6a6a6", anchor="w",
+            font=("Segoe UI", 9), wraplength=900,
         )
-        canvas.create_window(283, 411, width=340, height=34, window=self.status_label)
+        self.status_label.pack(fill="x", pady=(14, 0))
         if source:
             self.source_text.insert("1.0", source)
-        canvas.tag_bind(process_art_id, "<Button-1>", self._process_art_click)
-        canvas.tag_bind(process_art_id, "<Motion>", self._process_art_motion)
-        self.process_hover = -1
-        self.process_button_art = process_button
-        self.input_back_button_art = back_button
-        self.process_canvas = canvas
+        actions = tk.Frame(content, bg=CANVAS_BACKGROUND)
+        actions.pack(anchor="w", pady=(18, 0))
+        self.process_button = self._form_button(actions, "PROCESS", self._start_pipeline)
+        self.process_button.pack(side="left")
+        def go_back() -> None:
+            self.source = self.source_text.get("1.0", "end-1c")
+            self._draw_main_screen()
+        self._form_button(actions, "Go Back ←", go_back, secondary=True).pack(side="left", padx=(10, 0))
         self.processing = False
 
     def _process_art_click(self, event: tk.Event) -> None:
@@ -253,39 +329,23 @@ class TextRelationParserApp:
 
     def _draw_main_screen(self) -> None:
         """Show the post-validation landing page from the supplied reference."""
-        for child in self.root.winfo_children():
-            child.destroy()
-
-        canvas = self._draw_shell()
-        self.landing_button_specs = (
-            {"bounds": (172, 292, 407, 338), "label": "Talk it out!", "label_x": 273, "icon": "chat"},
-            {"bounds": (172, 350, 407, 397), "label": "Upload file", "label_x": 273, "icon": "file"},
-            {"bounds": (221, 490, 346, 529), "label": "Go Back ←", "font_size": 12},
-        )
-        self.landing_canvas = canvas
-        self.landing_hover = -1
-        art_id = self._render_landing_art()
-        canvas.tag_bind(art_id, "<Button-1>", self._landing_click)
-        canvas.tag_bind(art_id, "<Motion>", self._landing_motion)
+        content = self._build_form("HORRAY!", "API key verified.", "Choose an action")
+        card = self._form_card(content)
+        tk.Label(card, text="Continue with a document", bg="#242424", fg=TEXT,
+                 font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(0, 7))
+        tk.Label(card, text="Paste text directly or load a local text file.", bg="#242424",
+                 fg="#a6a6a6", font=("Segoe UI", 10)).pack(anchor="w", pady=(0, 20))
+        self._form_button(card, "Talk it out!", self._open_text_entry).pack(anchor="w", fill="x", pady=(0, 10))
+        self._form_button(card, "Upload file", self._upload_text_file).pack(anchor="w", fill="x")
+        self._form_button(content, "Go Back ←", self._go_back_to_key_screen, secondary=True).pack(anchor="w", pady=(18, 0))
 
     def _draw_database_choice_screen(self) -> None:
-        for child in self.root.winfo_children():
-            child.destroy()
-
-        canvas = self._draw_shell()
-        art_id = self._set_art(
-            canvas,
-            title="CHOOSE OUTPUT",
-            subtitle="Select where your structured data will be stored",
-            title_y=113,
-            subtitle_y=181,
-            title_size=27,
-            buttons=(
-                {"bounds": (172, 292, 407, 338), "label": "CSV", "font_size": 15},
-                {"bounds": (172, 350, 407, 397), "label": "MySQL", "font_size": 15},
-            ),
-        )
-        canvas.tag_bind(art_id, "<Button-1>", self._database_choice_click)
+        content = self._build_form("Choose output", "Select where your structured data will be stored", "Choose storage")
+        card = self._form_card(content)
+        tk.Label(card, text="Storage destination", bg="#242424", fg=TEXT,
+                 font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(0, 16))
+        self._form_button(card, "CSV", lambda: self._database_choice_click(SimpleNamespace(x=250, y=310))).pack(fill="x", pady=(0, 10))
+        self._form_button(card, "MySQL", lambda: self._database_choice_click(SimpleNamespace(x=250, y=370))).pack(fill="x")
 
     def _database_choice_click(self, event: tk.Event) -> None:
         if 172 <= event.x <= 407 and 292 <= event.y <= 338:
@@ -614,21 +674,17 @@ class TextRelationParserApp:
 
     def _draw_success_screen(self, csv_path: Path) -> None:
         """Show the completed-processing screen and retain its output for preview."""
-        for child in self.root.winfo_children():
-            child.destroy()
-
         self.result_csv_path = csv_path
-        canvas = self._draw_shell()
-        self.success_button_specs = (
-            {"bounds": (172, 330, 407, 375), "label": "Preview File", "font_size": 16},
-            {"bounds": (172, 384, 407, 429), "label": "Open File Location", "font_size": 14},
-            {"bounds": (221, 440, 346, 480), "label": "Go Back ←", "font_size": 12},
-        )
-        self.success_hover = -1
-        art_id = self._render_success_art(canvas)
-        canvas.tag_bind(art_id, "<Button-1>", self._success_art_click)
-        canvas.tag_bind(art_id, "<Motion>", self._success_art_motion)
-        self.success_canvas = canvas
+        content = self._build_form("WELL DONE!", "Shall we see the results?", "Review results")
+        card = self._form_card(content)
+        tk.Label(card, text=csv_path.name, bg="#242424", fg=TEXT,
+                 font=("Segoe UI", 15, "bold")).pack(anchor="w", pady=(0, 5))
+        tk.Label(card, text=str(csv_path.parent), bg="#242424", fg="#a6a6a6",
+                 font=("Segoe UI", 10)).pack(anchor="w", pady=(0, 20))
+        self._form_button(card, "Preview File", self._preview_result_file).pack(fill="x", pady=(0, 10))
+        self._form_button(card, "Open File Location", self._open_result_location).pack(fill="x")
+        self._form_button(content, "Go Back ←", lambda: self._draw_input_screen(source=self.source),
+                          secondary=True).pack(anchor="w", pady=(18, 0))
 
     def _render_success_art(self, canvas: tk.Canvas) -> int:
         buttons = []
@@ -690,30 +746,30 @@ class TextRelationParserApp:
         for child in self.root.winfo_children():
             child.destroy()
 
-        self.root.geometry("1000x700")
+        self.root.geometry(_scale_geometry(self.root, "1280x820"))
         self.root.resizable(True, True)
-        self.root.configure(bg=INK)
+        self.root.configure(bg=CANVAS_BACKGROUND)
 
-        container = tk.Frame(self.root, bg=INK, padx=24, pady=20)
+        container = tk.Frame(self.root, bg=CANVAS_BACKGROUND, padx=32, pady=28)
         container.pack(fill="both", expand=True)
 
         tk.Label(
             container,
             text="RESULT PREVIEW",
-            bg=INK,
-            fg=GOLD,
+            bg=CANVAS_BACKGROUND,
+            fg=TEXT,
             font=("Segoe UI", 22, "bold"),
         ).pack(anchor="w")
         tk.Label(
             container,
             text=str(self.result_csv_path),
-            bg=INK,
-            fg="#d0d0d0",
+            bg=CANVAS_BACKGROUND,
+            fg="#a6a6a6",
             font=("Segoe UI", 9),
             anchor="w",
         ).pack(fill="x", pady=(4, 16))
 
-        table_frame = tk.Frame(container, bg=GOLD, padx=2, pady=2)
+        table_frame = tk.Frame(container, bg="#383838", padx=1, pady=1)
         table_frame.pack(fill="both", expand=True)
 
         headers = list(records[0]) if records else []
@@ -723,20 +779,20 @@ class TextRelationParserApp:
             style.theme_use("clam")
         style.configure(
             "Preview.Treeview",
-            background="#ffffff",
-            foreground="#161616",
-            fieldbackground="#ffffff",
+            background="#242424",
+            foreground=TEXT,
+            fieldbackground="#242424",
             rowheight=28,
             font=("Segoe UI", 10),
         )
         style.configure(
             "Preview.Treeview.Heading",
-            background=GOLD,
-            foreground=INK,
+            background="#303030",
+            foreground=GOLD,
             font=("Segoe UI", 10, "bold"),
             relief="flat",
         )
-        style.map("Preview.Treeview", background=[("selected", "#e8c66a")])
+        style.map("Preview.Treeview", background=[("selected", BLUE)], foreground=[("selected", TEXT)])
 
         table = ttk.Treeview(
             table_frame,
@@ -766,23 +822,23 @@ class TextRelationParserApp:
         for record in records:
             table.insert("", "end", values=tuple(record[header] for header in headers))
 
-        footer = tk.Frame(container, bg=INK)
+        footer = tk.Frame(container, bg=CANVAS_BACKGROUND)
         footer.pack(fill="x", pady=(14, 0))
         tk.Label(
             footer,
             text=f"{len(records)} row(s) · {len(headers)} column(s) · Read-only",
-            bg=INK,
-            fg="#d0d0d0",
+            bg=CANVAS_BACKGROUND,
+            fg="#a6a6a6",
             font=("Segoe UI", 10),
         ).pack(side="left", pady=8)
         tk.Button(
             footer,
             text="← Back to Results",
             command=self._draw_success_screen_from_preview,
-            bg=GOLD,
-            fg=INK,
-            activebackground="#f6b500",
-            activeforeground=INK,
+            bg=BLUE,
+            fg=TEXT,
+            activebackground="#1b4cdb",
+            activeforeground=TEXT,
             relief="flat",
             padx=18,
             pady=9,
@@ -792,7 +848,7 @@ class TextRelationParserApp:
 
     def _draw_success_screen_from_preview(self) -> None:
         """Return from stage six to the existing results screen."""
-        self.root.resizable(False, False)
+        self.root.resizable(True, True)
         self._draw_success_screen(self.result_csv_path)
 
     def _open_result_location(self) -> None:
@@ -816,21 +872,12 @@ class TextRelationParserApp:
 
     def _set_process_button_enabled(self, enabled: bool) -> None:
         """Prevent duplicate submissions while the background request runs."""
-        self.process_button_art["fill"] = GOLD if enabled else "#b67f00"
-        self._set_art(
-            self.process_canvas,
-            title="Text-Relation Parser",
-            subtitle="Paste the text you want to structure",
-            title_y=88,
-            subtitle_y=145,
-            title_size=30,
-            buttons=(self.process_button_art, self.input_back_button_art),
-        )
+        self.process_button.configure(state="normal" if enabled else "disabled")
 
 
 def launch(provider: str = "", api_key: str = "", model_id: str = "") -> None:
     """Open the application, optionally with a validated provider session."""
-    root = tk.Tk()
+    root = DpiTk()
     TextRelationParserApp(root, provider=provider, api_key=api_key, model_id=model_id)
     root.mainloop()
 

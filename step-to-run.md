@@ -8,9 +8,10 @@
 
    Replace the placeholder with the actual key. Keep this file private and out of Git.
 
-3. Open a terminal in the project folder and start the app:
+3. Open a terminal in the project folder, install dependencies for the same Python interpreter, and start the app:
 
    ```powershell
+   python -m pip install -r requirements.txt
    python run.py
    ```
 

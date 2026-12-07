@@ -53,10 +53,10 @@ PROVIDERS: dict[str, ProviderConfig] = {
 
 
 class ProviderValidationError(RuntimeError):
-
+    pass
 
 class ProviderGenerationError(RuntimeError):
-
+    pass
 
 def _select_default_text_model(provider: str, models: list[Any]) -> str | None:
     for item in models:
@@ -66,7 +66,13 @@ def _select_default_text_model(provider: str, models: list[Any]) -> str | None:
         model_id = model_id.removeprefix("models/")
         norm = model_id.lower()
         if provider == "gemini":
-            if "generateContent" in item.get("supportedGenerationMethods", []): return model_id
+            if "generateContent" not in item.get("supportedGenerationMethods", []):
+                continue
+            # Gemini TTS and live-audio models also advertise generateContent,
+            # but cannot return the text this CSV pipeline needs.
+            if any(kind in norm for kind in ("tts", "audio", "live", "transcribe", "speech")):
+                continue
+            return model_id
         elif provider == "anthropic":
             return model_id
         elif provider == "openai" and (norm.startswith("gpt-") or norm.startswith(("o1", "o3", "o4"))):
@@ -200,13 +206,31 @@ def generate_csv(
         with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
             response_body = response.read().decode("utf-8-sig")
     except urllib.error.HTTPError as error:
+        response_error = error.read().decode("utf-8", errors="replace").strip()
         if error.code == 402:
             raise ProviderGenerationError("The provider requires payment for this request.") from None
         if error.code in (401, 403):
             raise ProviderGenerationError("The provider rejected the key or model access.") from None
         if error.code == 429:
             raise ProviderGenerationError("The provider quota or rate limit was reached.") from None
-        raise ProviderGenerationError(f"The provider generation request failed (HTTP {error.code}).") from None
+        detail = ""
+        try:
+            response_payload = json.loads(response_error)
+        except json.JSONDecodeError:
+            response_payload = None
+        if isinstance(response_payload, Mapping):
+            provider_error = response_payload.get("error", response_payload)
+            if isinstance(provider_error, Mapping):
+                detail = str(provider_error.get("message", ""))
+            elif isinstance(provider_error, str):
+                detail = provider_error
+        elif response_error:
+            detail = response_error
+        detail = " ".join(detail.split())[:600]
+        suffix = f": {detail}" if detail else ""
+        raise ProviderGenerationError(
+            f"{config.label} rejected the generation request (HTTP {error.code}){suffix}"
+        ) from None
     except (urllib.error.URLError, TimeoutError, OSError):
         raise ProviderGenerationError("Could not reach the provider; check your connection.") from None
     try:

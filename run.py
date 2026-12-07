@@ -5,6 +5,7 @@ import queue
 import sys
 import threading
 import tkinter as tk
+from tkinter_unblur import Tk as DpiTk
 from pathlib import Path
 from typing import Any
 
@@ -12,10 +13,24 @@ ROOT = Path(__file__).resolve().parent
 PROVIDER_MODULE_PATH = ROOT / "python-scripts" / "providers.py"
 UI_MODULE_PATH = ROOT / "python-scripts" / "UI.py"
 GRAPHICS_MODULE_PATH = ROOT / "python-scripts" / "ui_graphics.py"
-GOLD = "#e3a004"
-INK = "#111111"
-PANEL = "#b0b0b0"
+GOLD = "#fffdde"
+INK = "#242424"
+PANEL = "#1b1b1b"
 BACKGROUND = "#121212"
+BLUE = "#275bef"
+TEXT = "#ededed"
+WINDOW_WIDTH = 1200
+WINDOW_HEIGHT = 780
+BASE_WIDTH = 520
+BASE_HEIGHT = 555
+
+
+def _scale_geometry(root: tk.Tk, geometry: str) -> str:
+	return root.scale_geometry(geometry) if hasattr(root, "scale_geometry") else geometry
+
+
+def _scale_value(root: tk.Tk, value: int) -> int:
+	return root.scale_value(value) if hasattr(root, "scale_value") else value
 PROVIDER_OPTIONS = (
 	("Google Gemini", "gemini"),
 	("OpenAI", "openai"),
@@ -54,72 +69,126 @@ def _draw_screen_art(
 ) -> int:
 	graphics = _load_module("text_relation_parser_ui_graphics", GRAPHICS_MODULE_PATH)
 	image = graphics.render_screen(
-		520, 555, title=title, subtitle=subtitle, buttons=buttons,
-		title_y=title_y, subtitle_y=subtitle_y, title_size=title_size,
+		WINDOW_WIDTH, WINDOW_HEIGHT, title=title, subtitle=subtitle, buttons=(),
+		title_y=round(title_y * WINDOW_HEIGHT / BASE_HEIGHT),
+		subtitle_y=round(subtitle_y * WINDOW_HEIGHT / BASE_HEIGHT), title_size=round(title_size * 1.35),
 	)
 	canvas.art_image = image
-	return canvas.create_image(0, 0, image=image, anchor="nw")
+	art_id = canvas.create_image(0, 0, image=image, anchor="nw")
+	canvas.native_controls = []
+	for spec in buttons:
+		x1, y1, x2, y2 = spec["bounds"]
+		x1, x2 = round(x1 * WINDOW_WIDTH / BASE_WIDTH), round(x2 * WINDOW_WIDTH / BASE_WIDTH)
+		y1, y2 = round(y1 * WINDOW_HEIGHT / BASE_HEIGHT), round(y2 * WINDOW_HEIGHT / BASE_HEIGHT)
+		label = spec.get("label", "")
+		secondary = label.startswith("Go Back") or label == "Exit"
+		button = tk.Button(
+			canvas, text=label,
+			command=lambda x=(x1+x2)//2, y=(y1+y2)//2: canvas.event_generate("<Button-1>", x=x, y=y),
+			bg="#303030" if secondary else BLUE, fg=GOLD if secondary else TEXT,
+			activebackground="#3a3a3a" if secondary else "#1748d7",
+			activeforeground=GOLD if secondary else TEXT,
+			relief="flat", bd=0, highlightthickness=1,
+			highlightbackground="#4a4a4a" if secondary else BLUE,
+			font=("Segoe UI", 11, "bold"), cursor="hand2",
+		)
+		canvas.create_window((x1+x2)//2, (y1+y2)//2, width=x2-x1, height=y2-y1, window=button)
+		canvas.native_controls.append(button)
+	return art_id
+
+
+def _place_canvas(canvas: tk.Canvas, x: int, y: int, width: int, height: int, window: tk.Widget) -> None:
+	sx, sy = WINDOW_WIDTH / BASE_WIDTH, WINDOW_HEIGHT / BASE_HEIGHT
+	canvas.create_window(round(x*sx), round(y*sy), width=round(width*sx), height=round(height*sy), window=window)
+
+
+def _bind_canvas(canvas: tk.Canvas, sequence: str, handler: Any) -> None:
+	def dispatch(event: tk.Event) -> None:
+		event.x = round(event.x * BASE_WIDTH / WINDOW_WIDTH)
+		event.y = round(event.y * BASE_HEIGHT / WINDOW_HEIGHT)
+		handler(event)
+	canvas.bind(sequence, dispatch)
 
 
 class WelcomeFlow:
 	def __init__(self, root: tk.Tk) -> None:
 		self.root = root
 		self.root.title("Text-Relation Parser")
-		self.root.geometry("520x555")
-		self.root.resizable(False, False)
+		self.root.geometry(_scale_geometry(self.root, "1280x820"))
+		self.root.minsize(_scale_value(self.root, 960), _scale_value(self.root, 680))
+		self.root.resizable(True, True)
 		self.root.configure(bg=BACKGROUND)
 		self.provider = ""
 		self.api_key = ""
 		self._results: queue.Queue[tuple[bool, Any]] = queue.Queue()
 		self._draw_welcome_screen()
 
-	def _draw_shell(self) -> tk.Canvas:
-		canvas = tk.Canvas(
-			self.root, width=520, height=555, bg=BACKGROUND, highlightthickness=0
-		)
-		canvas.pack(fill="both", expand=True)
-		return canvas
-
-	def _draw_welcome_screen(self) -> None:
-		self.root.geometry("520x555")
+	def _page(self, title: str, subtitle: str, step: str) -> tk.Frame:
 		for child in self.root.winfo_children():
 			child.destroy()
-		canvas = self._draw_shell()
-		art_id = _draw_screen_art(
-			canvas,
-			title="WELCOME!",
-			subtitle="Choose an API provider to continue",
-			buttons=(
-				{"bounds": (145, 402, 362, 445), "label": "Continue", "font_size": 15},
-				{"bounds": (203, 462, 317, 502), "label": "Exit", "font_size": 12},
-			),
-		)
+		shell = tk.Frame(self.root, bg=BACKGROUND)
+		shell.pack(fill="both", expand=True)
+		rail = tk.Frame(shell, bg="#181818", width=235, padx=26, pady=30,
+		                 highlightthickness=1, highlightbackground="#303030")
+		rail.pack(side="left", fill="y")
+		rail.pack_propagate(False)
+		tk.Label(rail, text="WORKFLOW", bg="#181818", fg="#888888",
+		         font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(8, 10))
+		tk.Label(rail, text=step, bg="#242424", fg=GOLD,
+		         anchor="w", padx=11, pady=11, font=("Segoe UI", 10, "bold")).pack(fill="x")
+		tk.Frame(rail, height=1, bg="#383838").pack(fill="x", pady=24)
+		tk.Label(rail, text="PRIVATE WORKSPACE", bg="#181818", fg="#a6a6a6",
+		         font=("Segoe UI", 9, "bold")).pack(anchor="w")
+		main = tk.Frame(shell, bg=BACKGROUND, padx=38, pady=30)
+		main.pack(side="left", fill="both", expand=True)
+		header = tk.Frame(main, bg=INK, padx=28, pady=22,
+		                  highlightthickness=1, highlightbackground="#383838")
+		header.pack(fill="x", pady=(0, 24))
+		tk.Label(header, text=title, bg=INK, fg=TEXT,
+		         font=("Segoe UI", 24, "bold")).pack(anchor="w")
+		tk.Label(header, text=subtitle, bg=INK, fg="#a6a6a6",
+		         font=("Segoe UI", 11)).pack(anchor="w", pady=(5, 0))
+		content = tk.Frame(main, bg=BACKGROUND)
+		content.pack(fill="both", expand=True)
+		return content
 
-		select_border = tk.Frame(self.root, bg=GOLD, padx=8, pady=8)
+	def _button(self, parent: tk.Widget, label: str, command: Any, secondary: bool = False) -> tk.Button:
+		return tk.Button(parent, text=label, command=command,
+		                 bg="#303030" if secondary else BLUE,
+		                 fg=GOLD if secondary else TEXT,
+		                 activebackground="#404040" if secondary else "#1b4cdb",
+		                 activeforeground=GOLD if secondary else TEXT,
+		                 relief="flat", bd=0, padx=22, pady=12,
+		                 font=("Segoe UI", 10, "bold"), cursor="hand2")
+
+	def _draw_welcome_screen(self) -> None:
+		content = self._page("Raw Source Text to Relation Parser", "Choose an API provider to continue", "Connect provider")
+		card = tk.Frame(content, bg=INK, padx=28, pady=26,
+		                highlightthickness=1, highlightbackground="#383838")
+		card.pack(fill="x", anchor="nw")
+		tk.Label(card, text="API PROVIDER", bg=INK, fg=TEXT,
+		         font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 8))
 		selected_label = next(
 			(label for label, provider_id in PROVIDER_OPTIONS if provider_id == self.provider),
 			PROVIDER_OPTIONS[0][0],
 		)
 		self.provider_var = tk.StringVar(value=selected_label)
 		self.provider_menu = tk.OptionMenu(
-			select_border,
+			card,
 			self.provider_var,
 			*(label for label, _provider_id in PROVIDER_OPTIONS),
 		)
 		self.provider_menu.config(
-			bg=INK, fg=GOLD, activebackground="#252525", activeforeground=GOLD,
+			bg="#303030", fg=TEXT, activebackground="#404040", activeforeground=GOLD,
 			bd=0, highlightthickness=0, anchor="center", font=("Segoe UI", 12),
 		)
-		self.provider_menu["menu"].config(bg=INK, fg=GOLD, activebackground=GOLD, activeforeground=INK)
-		self.provider_menu.pack(fill="both", expand=True)
-		canvas.create_window(254, 327, width=341, height=52, window=select_border)
-
-		canvas.tag_bind(art_id, "<Button-1>", self._welcome_art_click)
-		canvas.tag_bind(art_id, "<Motion>", self._welcome_art_motion)
+		self.provider_menu["menu"].config(bg="#303030", fg=TEXT, activebackground=BLUE, activeforeground=TEXT)
+		self.provider_menu.pack(fill="x", ipady=8)
+		actions = tk.Frame(card, bg=INK)
+		actions.pack(anchor="w", pady=(20, 0))
+		self._button(actions, "Continue", self._select_provider).pack(side="left")
+		self._button(actions, "Exit", self.root.destroy, secondary=True).pack(side="left", padx=(10, 0))
 		self.provider_menu.bind("<Return>", lambda _event: self._select_provider())
-		self.welcome_canvas = canvas
-		self.welcome_art_id = art_id
-		self.welcome_hover = -1
 
 	def _welcome_art_click(self, event: tk.Event) -> None:
 		if 145 <= event.x <= 362 and 402 <= event.y <= 445:
@@ -138,15 +207,10 @@ class WelcomeFlow:
 			return
 		self.welcome_hover = hover_index
 		image = _load_module("text_relation_parser_ui_graphics", GRAPHICS_MODULE_PATH).render_screen(
-			520, 555,
+			WINDOW_WIDTH, WINDOW_HEIGHT,
 			title="WELCOME!",
 			subtitle="Choose an API provider to continue",
-			buttons=(
-				{"bounds": (145, 402, 362, 445), "label": "Continue", "font_size": 15,
-				 "fill": "#f6b500" if hover_index == 0 else GOLD},
-				{"bounds": (203, 462, 317, 502), "label": "Exit", "font_size": 12,
-				 "fill": "#f6b500" if hover_index == 1 else GOLD},
-			),
+			buttons=(),
 			title_y=113, subtitle_y=181, title_size=35,
 		)
 		self.welcome_canvas.art_image = image
@@ -163,41 +227,31 @@ class WelcomeFlow:
 		self._draw_key_screen(label)
 
 	def _draw_key_screen(self, provider_label: str, api_key: str = "") -> None:
-		self.root.geometry("520x555")
-		for child in self.root.winfo_children():
-			child.destroy()
-		canvas = self._draw_shell()
-		art_id = _draw_screen_art(
-			canvas,
-			title="API KEY",
-			subtitle=f"Enter your {provider_label} key to continue",
-			buttons=(
-				{"bounds": (145, 415, 362, 458), "label": "Continue", "font_size": 15},
-				{"bounds": (203, 468, 317, 507), "label": "Go Back ←", "font_size": 12},
-			),
-			title_size=32,
-		)
-
-		entry_border = tk.Frame(self.root, bg=GOLD, padx=8, pady=8)
+		content = self._page("API key", f"Enter your {provider_label} key to continue", "Verify access")
+		card = tk.Frame(content, bg=INK, padx=28, pady=26,
+		                highlightthickness=1, highlightbackground="#383838")
+		card.pack(fill="x", anchor="nw")
+		tk.Label(card, text="API KEY", bg=INK, fg=TEXT,
+		         font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(0, 8))
 		self.key_entry = tk.Entry(
-			entry_border, show="•", relief="flat", bd=0, bg=INK,
-			fg=GOLD, insertbackground=GOLD, font=("Segoe UI", 14),
+			card, show="•", relief="flat", bd=0, bg="#303030",
+			fg=TEXT, insertbackground=GOLD, font=("Segoe UI", 12),
 		)
-		self.key_entry.pack(fill="both", expand=True)
+		self.key_entry.pack(fill="x", ipady=12)
 		if api_key:
 			self.key_entry.insert(0, api_key)
-		canvas.create_window(254, 327, width=341, height=52, window=entry_border)
-
 		self.status_label = tk.Label(
-			self.root, text="One non-generative model-list request will verify the key.",
-			bg=INK, fg=GOLD, font=("Georgia", 9), wraplength=335,
+			card, text="One non-generative model-list request will verify the key.",
+			bg=INK, fg="#a6a6a6", font=("Segoe UI", 9), wraplength=850, anchor="w",
 		)
-		canvas.create_window(254, 373, width=340, height=34, window=self.status_label)
-		canvas.tag_bind(art_id, "<Button-1>", self._key_art_click)
+		self.status_label.pack(fill="x", pady=(14, 0))
+		actions = tk.Frame(card, bg=INK)
+		actions.pack(anchor="w", pady=(20, 0))
+		self._button(actions, "Continue", self._validate_key).pack(side="left")
+		self._button(actions, "Go Back ←", self._draw_welcome_screen, secondary=True).pack(side="left", padx=(10, 0))
 		self.key_entry.bind("<Return>", lambda _event: self._validate_key())
 		self.key_entry.focus_set()
-		self.validation_canvas = canvas
-		self.validation_button = art_id
+		self.validation_button = actions.winfo_children()[0]
 		self.validating = False
 
 	def _key_art_click(self, event: tk.Event) -> None:
@@ -224,7 +278,7 @@ class WelcomeFlow:
 				return
 
 		self.validating = True
-		self.validation_canvas.itemconfigure(self.validation_button, state="disabled")
+		self.validation_button.configure(state="disabled")
 		self.status_label.config(text="Checking the key… no prompt or source text is sent.")
 		threading.Thread(
 			target=self._validate_worker, args=(self.provider, api_key), daemon=True
@@ -249,7 +303,7 @@ class WelcomeFlow:
 			return
 
 		self.validating = False
-		self.validation_canvas.itemconfigure(self.validation_button, state="normal")
+		self.validation_button.configure(state="normal")
 		if not succeeded:
 			self.status_label.config(text=result)
 			return
@@ -280,7 +334,7 @@ class WelcomeFlow:
 
 
 def main() -> None:
-	root = tk.Tk()
+	root = DpiTk()
 	WelcomeFlow(root)
 	root.mainloop()
 
