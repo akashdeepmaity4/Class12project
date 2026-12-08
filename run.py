@@ -12,9 +12,9 @@ PROVIDER_MODULE_PATH = ROOT / "python-scripts" / "providers.py"
 UI_MODULE_PATH = ROOT / "python-scripts" / "UI.py"
 GRAPHICS_MODULE_PATH = ROOT / "python-scripts" / "ui_graphics.py"
 GOLD = "#e3a004"
-INK = "#111111"
+INK = "#eeeeee"
 BACKGROUND = "#eef0f4"
-TEXT = "#f5f5f5"
+TEXT = "#333333"
 def _scale_geometry(root: tk.Tk, geometry: str) -> str:
 	return root.scale_geometry(geometry) if hasattr(root, "scale_geometry") else geometry
 
@@ -75,8 +75,8 @@ class WelcomeFlow:
 		return content
 	def _button(self, parent: tk.Widget, label: str, command: Any, secondary: bool = False) -> tk.Button:
 		return tk.Button(parent, text=label, command=command,
-			bg="#252525" if secondary else GOLD, fg=GOLD if secondary else INK,
-			activebackground="#444444" if secondary else "#f6b500", activeforeground=GOLD if secondary else INK,
+			bg="#dddddd" if secondary else GOLD, fg=TEXT if secondary else INK,
+			activebackground="#cccccc" if secondary else "#f6b500", activeforeground=TEXT if secondary else INK,
 			relief="flat", bd=0, padx=22, pady=12, font=("Segoe UI", 10, "bold"), cursor="hand2")
 
 	def _draw_welcome_screen(self) -> None:
@@ -88,10 +88,10 @@ class WelcomeFlow:
 		self.provider_var = tk.StringVar(value=selected_label)
 		self.provider_menu = tk.OptionMenu(card, self.provider_var, *(label for label, _provider_id in PROVIDER_OPTIONS))
 		self.provider_menu.config(
-			bg="#181818", fg=GOLD, activebackground="#333333", activeforeground=GOLD,
+			bg=INK, fg=TEXT, activebackground="#dddddd", activeforeground=TEXT,
 			bd=0, highlightthickness=0, anchor="center", font=("Segoe UI", 12),
 		)
-		self.provider_menu["menu"].config(bg="#181818", fg=GOLD, activebackground=GOLD, activeforeground=INK)
+		self.provider_menu["menu"].config(bg=INK, fg=TEXT, activebackground=GOLD, activeforeground=INK)
 		self.provider_menu.pack(fill="x", ipady=8)
 		actions = tk.Frame(card, bg=INK)
 		actions.pack(anchor="w", pady=(20, 0))
@@ -111,13 +111,13 @@ class WelcomeFlow:
 		card.pack(fill="x", anchor="nw")
 		tk.Label(card, text='API KEY', bg=INK, fg=TEXT, font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 8))
 		self.key_entry = tk.Entry(
-			card, show="•", relief="flat", bd=0, bg="#181818",
-			fg=GOLD, insertbackground=GOLD, font=("Segoe UI", 12),
+			card, show="•", relief="flat", bd=0, bg=INK,
+			fg=TEXT, insertbackground=TEXT, font=("Segoe UI", 12),
 		)
 		self.key_entry.pack(fill="x", ipady=12)
 		if api_key:
 			self.key_entry.insert(0, api_key)
-		self.status_label = tk.Label(card, text='One non-generative model-list request will verify the key.', bg=INK, fg=GOLD, font=('Segoe UI', 9), wraplength=340, anchor='w')
+		self.status_label = tk.Label(card, text='One non-generative model-list request will verify the key.', bg=INK, fg=TEXT, font=('Segoe UI', 9), wraplength=340, anchor='w')
 		self.status_label.pack(fill="x", pady=(14, 0))
 		actions = tk.Frame(card, bg=INK)
 		actions.pack(anchor="w", pady=(20, 0))
@@ -186,13 +186,13 @@ class WelcomeFlow:
 		content = self._page('Choose a Gemini model', 'Free-tier text models only. On retryable errors, the app tries up to three models in sequence.')
 		card = tk.Frame(content, bg=INK, padx=18, pady=16)
 		card.pack(fill="x", anchor="nw")
-		tk.Label(card, text=f'{len(model_options)} text model(s) available ({model_count} total).', bg=INK, fg=GOLD, font=('Segoe UI', 10)).pack(anchor='w', pady=(0, 12))
+		tk.Label(card, text=f'{len(model_options)} text model(s) available ({model_count} total).', bg=INK, fg=TEXT, font=('Segoe UI', 10)).pack(anchor='w', pady=(0, 12))
 		self.model_choice = tk.StringVar(value=default_model)
 		model_menu = tk.OptionMenu(card, self.model_choice, *model_options)
-		model_menu.config(bg="#181818", fg=GOLD, activebackground="#333333",
-		                  activeforeground=GOLD, bd=0, highlightthickness=0,
+		model_menu.config(bg=INK, fg=TEXT, activebackground="#dddddd",
+		                  activeforeground=TEXT, bd=0, highlightthickness=0,
 		                  anchor="center", font=("Segoe UI", 12))
-		model_menu["menu"].config(bg="#181818", fg=GOLD, activebackground=GOLD,
+		model_menu["menu"].config(bg=INK, fg=TEXT, activebackground=GOLD,
 		                          activeforeground=INK)
 		model_menu.pack(fill="x", ipady=8)
 		actions = tk.Frame(card, bg=INK)

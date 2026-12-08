@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont, ImageTk
 SCALE = 4
 GOLD = "#e3a004"
-INK = "#111111"
+INK = "#eeeeee"
 BACKGROUND = "#eef0f4"
 PANEL = "#b0b0b0"
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -28,14 +28,14 @@ def render_screen(width: int, height: int, *, title: str, subtitle: str = "",
     )
     draw.rounded_rectangle(
         (px(round(width * .111)), px(33), px(round(width * .91)), px(height - 23)),
-        radius=px(35), fill=INK, outline="#252525", width=px(2),
+        radius=px(35), fill=INK, outline="#b0b0b0", width=px(2),
     )
     title_font = _font(title_size, True)
     while draw.textbbox((0, 0), title, font=title_font)[2] > width * SCALE * .76 and title_size > 14:
         title_size -= 1; title_font = _font(title_size, True)
-    draw.text((px(width // 2), px(int(height * .17))), title, font=title_font, fill=GOLD, anchor="mm")
+    draw.text((px(width // 2), px(int(height * .17))), title, font=title_font, fill="#333333", anchor="mm")
     if subtitle:
         draw.multiline_text((px(width // 2), px(int(height * .27))), textwrap.fill(subtitle, width=max(24, width // 11)),
-                            font=_font(12), fill=GOLD, anchor="mm", align="center", spacing=px(3))
+                            font=_font(12), fill="#555555", anchor="mm", align="center", spacing=px(3))
     image = image.resize((width, height), Image.Resampling.LANCZOS)
     return ImageTk.PhotoImage(image)

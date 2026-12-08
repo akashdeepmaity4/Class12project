@@ -26,10 +26,10 @@ _PARSER_MODULE: Any | None = None
 _GRAPHICS_MODULE: Any | None = None
 _PROVIDER_MODULE: Any | None = None
 GOLD = "#e3a004"
-INK = "#111111"
+INK = "#eeeeee"
 CANVAS_BACKGROUND = "#eef0f4"
 BLUE = GOLD
-TEXT = "#f5f5f5"
+TEXT = "#333333"
 
 
 def _scale_geometry(root: tk.Tk, geometry: str) -> str:
@@ -128,9 +128,9 @@ class TextRelationParserApp:
                      secondary: bool = False) -> tk.Button:
         return tk.Button(
             parent, text=label, command=command,
-            bg="#252525" if secondary else GOLD, fg=GOLD if secondary else INK,
-            activebackground="#444444" if secondary else "#f6b500",
-            activeforeground=GOLD if secondary else INK,
+            bg="#dddddd" if secondary else GOLD, fg=TEXT if secondary else INK,
+            activebackground="#cccccc" if secondary else "#f6b500",
+            activeforeground=TEXT if secondary else INK,
             relief="flat", bd=0, padx=22, pady=12,
             font=("Segoe UI", 10, "bold"), cursor="hand2",
             highlightthickness=1, highlightbackground="#777777" if secondary else GOLD,
@@ -144,12 +144,12 @@ class TextRelationParserApp:
     def _draw_welcome_screen(self) -> None:
         content = self._build_form("Raw Source Text to Relation Parser", "Enter an API key to begin a session.")
         card = self._form_card(content)
-        tk.Label(card, text='API key', bg=INK, fg=GOLD, font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 8))
+        tk.Label(card, text='API key', bg=INK, fg=TEXT, font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 8))
         self.key_entry = tk.Entry(
             card,
             show="•",
-            relief="flat", bd=0, bg="#181818", fg=GOLD,
-            insertbackground=GOLD,
+            relief="flat", bd=0, bg=INK, fg=TEXT,
+            insertbackground=TEXT,
             font=("Segoe UI", 12),
         )
         self.key_entry.pack(fill="x", ipady=12)
@@ -171,20 +171,20 @@ class TextRelationParserApp:
     def _draw_input_screen(self, source: str = "") -> None:
         content = self._build_form("Text-Relation Parser", "Paste the text you want to structure")
         card = self._form_card(content)
-        tk.Label(card, text='SOURCE TEXT', bg=INK, fg=GOLD, font=('Segoe UI', 9, 'bold')).pack(anchor='w', pady=(0, 10))
+        tk.Label(card, text='SOURCE TEXT', bg=INK, fg=TEXT, font=('Segoe UI', 9, 'bold')).pack(anchor='w', pady=(0, 10))
         self.source_text = tk.Text(
             card,
             wrap="word",
             relief="flat",
             bd=0,
-            bg="#181818",
+            bg=INK,
             fg=TEXT,
             insertbackground=GOLD,
             font=("Segoe UI", 11), padx=8, pady=8,
             height=8,
         )
         self.source_text.pack(fill="both", expand=True)
-        self.status_label = tk.Label(card, text=f'Selected model: {self.model_id}' if self.provider else '', bg=INK, fg=GOLD, anchor='w', font=('Segoe UI', 9), wraplength=340)
+        self.status_label = tk.Label(card, text=f'Selected model: {self.model_id}' if self.provider else '', bg=INK, fg=TEXT, anchor='w', font=('Segoe UI', 9), wraplength=340)
         self.status_label.pack(fill="x", pady=(14, 0))
         if source:
             self.source_text.insert("1.0", source)
@@ -202,8 +202,8 @@ class TextRelationParserApp:
         """Show the post-validation landing page from the supplied reference."""
         content = self._build_form("HORRAY!", "API key verified.")
         card = self._form_card(content)
-        tk.Label(card, text='Continue with a document', bg=INK, fg=GOLD, font=('Segoe UI', 15, 'bold')).pack(anchor='w', pady=(0, 7))
-        tk.Label(card, text='Paste text directly or load a local text file.', bg=INK, fg=GOLD, font=('Segoe UI', 10)).pack(anchor='w', pady=(0, 14))
+        tk.Label(card, text='Continue with a document', bg=INK, fg=TEXT, font=('Segoe UI', 15, 'bold')).pack(anchor='w', pady=(0, 7))
+        tk.Label(card, text='Paste text directly or load a local text file.', bg=INK, fg=TEXT, font=('Segoe UI', 10)).pack(anchor='w', pady=(0, 14))
         self._form_button(card, "Talk it out!", self._open_text_entry).pack(anchor="w", fill="x", pady=(0, 10))
         self._form_button(card, "Upload file", self._upload_text_file).pack(anchor="w", fill="x")
         self._form_button(content, "Go Back ←", self._go_back_to_key_screen, secondary=True).pack(anchor="w", pady=(18, 0))
@@ -211,7 +211,7 @@ class TextRelationParserApp:
     def _draw_database_choice_screen(self) -> None:
         content = self._build_form("Choose output", "Select where your structured data will be stored")
         card = self._form_card(content)
-        tk.Label(card, text='Storage destination', bg=INK, fg=GOLD, font=('Segoe UI', 15, 'bold')).pack(anchor='w', pady=(0, 16))
+        tk.Label(card, text='Storage destination', bg=INK, fg=TEXT, font=('Segoe UI', 15, 'bold')).pack(anchor='w', pady=(0, 16))
         self._form_button(card, "CSV", lambda: self._database_choice_click(SimpleNamespace(x=250, y=310))).pack(fill="x", pady=(0, 10))
         self._form_button(card, "MySQL", lambda: self._database_choice_click(SimpleNamespace(x=250, y=370))).pack(fill="x")
     def _database_choice_click(self, event: tk.Event) -> None:
@@ -426,8 +426,8 @@ class TextRelationParserApp:
         self.result_csv_path = csv_path
         content = self._build_form("WELL DONE!", "Shall we see the results?")
         card = self._form_card(content)
-        tk.Label(card, text=csv_path.name, bg=INK, fg=GOLD, font=('Segoe UI', 15, 'bold')).pack(anchor='w', pady=(0, 5))
-        tk.Label(card, text=str(csv_path.parent), bg=INK, fg=GOLD, font=('Segoe UI', 9), wraplength=335).pack(anchor='w', pady=(0, 12))
+        tk.Label(card, text=csv_path.name, bg=INK, fg=TEXT, font=('Segoe UI', 15, 'bold')).pack(anchor='w', pady=(0, 5))
+        tk.Label(card, text=str(csv_path.parent), bg=INK, fg=TEXT, font=('Segoe UI', 9), wraplength=335).pack(anchor='w', pady=(0, 12))
         self._form_button(card, "Preview File", self._preview_result_file).pack(fill="x", pady=(0, 10))
         self._form_button(card, "Open File Location", self._open_result_location).pack(fill="x")
         self._form_button(content, 'Go Back ←', lambda: self._draw_input_screen(source=self.source), secondary=True).pack(anchor='w', pady=(18, 0))
@@ -456,14 +456,14 @@ class TextRelationParserApp:
         tk.Label(container, text=str(self.result_csv_path), bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 11), anchor='w').pack(fill='x', pady=(4, 16))
         sql_panel = tk.Frame(container, bg=INK, padx=12, pady=10)
         sql_panel.pack(fill="x", pady=(0, 12))
-        tk.Label(sql_panel, text='SQL COMMAND · temporary SQLite copy of this CSV', bg=INK, fg=GOLD, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
+        tk.Label(sql_panel, text='SQL COMMAND · temporary SQLite copy of this CSV', bg=INK, fg=TEXT, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
         sql_actions = tk.Frame(sql_panel, bg=INK)
         sql_actions.pack(side="right", fill="y", padx=(10, 0))
         self._form_button(sql_actions, "Run SQL", self._run_preview_sql).pack(fill="x")
         self._form_button(sql_actions, "Show CSV", self._show_preview_csv, secondary=True).pack(fill="x", pady=(6, 0))
         self.preview_sql_entry = tk.Text(
             sql_panel, height=3, wrap="none", undo=True,
-            bg="#181818", fg=GOLD, insertbackground=GOLD,
+            bg=INK, fg=TEXT, insertbackground=TEXT,
             relief="flat", font=("Consolas", 11), padx=8, pady=6,
         )
         self.preview_sql_entry.pack(side="left", fill="both", expand=True)
@@ -472,7 +472,7 @@ class TextRelationParserApp:
         self.preview_sql_entry.configure(yscrollcommand=sql_scroll.set)
         self.preview_sql_entry.insert("1.0", "SELECT * FROM results LIMIT 50;")
         self.preview_sql_entry.bind("<Control-Return>", self._run_preview_sql)
-        self.preview_status = tk.Label(sql_panel, text='Run one SQLite statement at a time. Changes affect this temporary copy only.', bg=INK, fg=GOLD, font=('Segoe UI', 10), anchor='w')
+        self.preview_status = tk.Label(sql_panel, text='Run one SQLite statement at a time. Changes affect this temporary copy only.', bg=INK, fg=TEXT, font=('Segoe UI', 10), anchor='w')
         self.preview_status.pack(side="bottom", fill="x", pady=(6, 0))
         self.preview_records = records
         self.preview_headers = list(records[0]) if records else []
@@ -484,11 +484,11 @@ class TextRelationParserApp:
         style = ttk.Style(self.root)
         if "clam" in style.theme_names():
             style.theme_use("clam")
-        style.configure('Preview.Treeview', background=INK, foreground=GOLD, fieldbackground=INK, rowheight=34, font=('Segoe UI', 12))
+        style.configure('Preview.Treeview', background=INK, foreground=TEXT, fieldbackground=INK, rowheight=34, font=('Segoe UI', 12))
         style.configure(
             "Preview.Treeview.Heading",
-            background="#181818",
-            foreground=GOLD,
+            background="#dddddd",
+            foreground=TEXT,
             font=("Segoe UI", 12, "bold"),
             relief="flat",
         )
@@ -582,10 +582,10 @@ class TextRelationParserApp:
                 rows = cursor.fetchall()
                 self._display_preview_rows(headers, rows)
                 self.preview_count_label.config(text=f'SQL result · {len(rows)} row(s) · {len(headers)} column(s)')
-                self.preview_status.config(text='Query complete. The CSV file and any MySQL table are unchanged.', fg=GOLD)
+                self.preview_status.config(text='Query complete. The CSV file and any MySQL table are unchanged.', fg=TEXT)
             else:
                 self.preview_sql_connection.commit()
-                self.preview_status.config(text=f'Command complete · {max(cursor.rowcount, 0)} row(s) affected in the temporary copy only.', fg=GOLD)
+                self.preview_status.config(text=f'Command complete · {max(cursor.rowcount, 0)} row(s) affected in the temporary copy only.', fg=TEXT)
                 self._show_preview_sql_table()
         except sqlite3.Error as error:
             self.preview_sql_connection.rollback()
@@ -633,7 +633,7 @@ class TextRelationParserApp:
         self._create_preview_sql_database(self.preview_records, self.preview_headers)
         self._display_preview_rows(self.preview_headers, [tuple((record.get(header, '') for header in self.preview_headers)) for record in self.preview_records])
         self.preview_count_label.config(text=f'{len(self.preview_records)} row(s) · {len(self.preview_headers)} column(s) · CSV read-only')
-        self.preview_status.config(text='Preview reset from the saved CSV. SQL changes were temporary.', fg=GOLD)
+        self.preview_status.config(text='Preview reset from the saved CSV. SQL changes were temporary.', fg=TEXT)
     def _draw_success_screen_from_preview(self) -> None:
         """Return from stage six to the existing results screen."""
         self.root.resizable(False, False)
