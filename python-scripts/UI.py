@@ -27,7 +27,7 @@ _GRAPHICS_MODULE: Any | None = None
 _PROVIDER_MODULE: Any | None = None
 GOLD = "#e3a004"
 INK = "#111111"
-CANVAS_BACKGROUND = "#121212"
+CANVAS_BACKGROUND = "#eef0f4"
 BLUE = GOLD
 TEXT = "#f5f5f5"
 
@@ -452,8 +452,8 @@ class TextRelationParserApp:
         self.root.configure(bg=CANVAS_BACKGROUND)
         container = tk.Frame(self.root, bg=CANVAS_BACKGROUND, padx=32, pady=28)
         container.pack(fill="both", expand=True)
-        tk.Label(container, text='RESULT PREVIEW', bg=CANVAS_BACKGROUND, fg=TEXT, font=('Segoe UI', 26, 'bold')).pack(anchor='w')
-        tk.Label(container, text=str(self.result_csv_path), bg=CANVAS_BACKGROUND, fg=GOLD, font=('Segoe UI', 11), anchor='w').pack(fill='x', pady=(4, 16))
+        tk.Label(container, text='RESULT PREVIEW', bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 26, 'bold')).pack(anchor='w')
+        tk.Label(container, text=str(self.result_csv_path), bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 11), anchor='w').pack(fill='x', pady=(4, 16))
         sql_panel = tk.Frame(container, bg=INK, padx=12, pady=10)
         sql_panel.pack(fill="x", pady=(0, 12))
         tk.Label(sql_panel, text='SQL COMMAND · temporary SQLite copy of this CSV', bg=INK, fg=GOLD, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
@@ -513,7 +513,7 @@ class TextRelationParserApp:
         table.bind("<MouseWheel>", self._scroll_preview_wheel)
         footer = tk.Frame(container, bg=CANVAS_BACKGROUND)
         footer.pack(fill="x", pady=(14, 0))
-        tk.Label(footer, text=f'{len(records)} row(s) · {len(headers)} column(s) · Read-only', bg=CANVAS_BACKGROUND, fg=GOLD, font=('Segoe UI', 10)).pack(side='left', pady=8)
+        tk.Label(footer, text=f'{len(records)} row(s) · {len(headers)} column(s) · Read-only', bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 10)).pack(side='left', pady=8)
         self.preview_count_label = footer.winfo_children()[0]
         tk.Button(
             footer,

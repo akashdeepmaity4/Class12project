@@ -13,7 +13,7 @@ UI_MODULE_PATH = ROOT / "python-scripts" / "UI.py"
 GRAPHICS_MODULE_PATH = ROOT / "python-scripts" / "ui_graphics.py"
 GOLD = "#e3a004"
 INK = "#111111"
-BACKGROUND = "#121212"
+BACKGROUND = "#eef0f4"
 TEXT = "#f5f5f5"
 def _scale_geometry(root: tk.Tk, geometry: str) -> str:
 	return root.scale_geometry(geometry) if hasattr(root, "scale_geometry") else geometry

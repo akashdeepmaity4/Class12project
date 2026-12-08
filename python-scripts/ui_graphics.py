@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageTk
 SCALE = 4
 GOLD = "#e3a004"
 INK = "#111111"
-BACKGROUND = "#121212"
+BACKGROUND = "#eef0f4"
 PANEL = "#b0b0b0"
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     fonts = Path(os.environ.get("WINDIR", r"C:\Windows")) / "Fonts"
