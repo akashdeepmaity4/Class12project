@@ -1039,7 +1039,7 @@ class TextRelationParserApp:
             if not database_directory.is_dir():
                 raise FileNotFoundError(f"CSV directory not found: {database_directory}")
             if sys.platform == "win32":
-                os.startfile(database_directory)  # type: ignore[attr-defined]
+                os.startfile(database_directory)
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", str(database_directory)])
             else:

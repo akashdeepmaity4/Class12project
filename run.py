@@ -74,8 +74,8 @@ def _draw_screen_art(
 	graphics = _load_module("text_relation_parser_ui_graphics", GRAPHICS_MODULE_PATH)
 	image = graphics.render_screen(
 		WINDOW_WIDTH, WINDOW_HEIGHT, title=title, subtitle=subtitle, buttons=(),
-		title_y=round(title_y * WINDOW_HEIGHT / BASE_HEIGHT),
-		subtitle_y=round(subtitle_y * WINDOW_HEIGHT / BASE_HEIGHT), title_size=round(title_size * 1.35),
+		title_y=round(title_y * WINDOW_HEIGHT / BASE_HEIGHT), subtitle_y=round(subtitle_y * WINDOW_HEIGHT / BASE_HEIGHT),
+		title_size=round(title_size * 1.35),
 	)
 	canvas.art_image = image
 	art_id = canvas.create_image(0, 0, image=image, anchor="nw")
@@ -86,16 +86,12 @@ def _draw_screen_art(
 		y1, y2 = round(y1 * WINDOW_HEIGHT / BASE_HEIGHT), round(y2 * WINDOW_HEIGHT / BASE_HEIGHT)
 		label = spec.get("label", "")
 		secondary = label.startswith("Go Back") or label == "Exit"
-		button = tk.Button(
-			canvas, text=label,
+		button = tk.Button(canvas, text=label,
 			command=lambda x=(x1+x2)//2, y=(y1+y2)//2: canvas.event_generate("<Button-1>", x=x, y=y),
 			bg="#303030" if secondary else BLUE, fg=GOLD if secondary else TEXT,
-			activebackground="#3a3a3a" if secondary else "#1748d7",
-			activeforeground=GOLD if secondary else TEXT,
-			relief="flat", bd=0, highlightthickness=1,
-			highlightbackground="#4a4a4a" if secondary else BLUE,
-			font=("Segoe UI", 11, "bold"), cursor="hand2",
-		)
+			activebackground="#3a3a3a" if secondary else "#1748d7", activeforeground=GOLD if secondary else TEXT,
+			relief="flat", bd=0, highlightthickness=1, highlightbackground="#4a4a4a" if secondary else BLUE,
+			font=("Segoe UI", 11, "bold"), cursor="hand2")
 		canvas.create_window((x1+x2)//2, (y1+y2)//2, width=x2-x1, height=y2-y1, window=button)
 		canvas.native_controls.append(button)
 	return art_id
@@ -132,38 +128,28 @@ class WelcomeFlow:
 			child.destroy()
 		shell = tk.Frame(self.root, bg=BACKGROUND)
 		shell.pack(fill="both", expand=True)
-		rail = tk.Frame(shell, bg="#181818", width=235, padx=26, pady=30,
-		                 highlightthickness=1, highlightbackground="#303030")
+		rail = tk.Frame(shell, bg="#181818", width=235, padx=26, pady=30, highlightthickness=1, highlightbackground="#303030")
 		rail.pack(side="left", fill="y")
 		rail.pack_propagate(False)
-		tk.Label(rail, text="WORKFLOW", bg="#181818", fg="#888888",
-		         font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(8, 10))
-		tk.Label(rail, text=step, bg="#242424", fg=GOLD,
-		         anchor="w", padx=11, pady=11, font=("Segoe UI", 10, "bold")).pack(fill="x")
+		tk.Label(rail, text="WORKFLOW", bg="#181818", fg="#888888", font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(8, 10))
+		tk.Label(rail, text=step, bg="#242424", fg=GOLD, anchor="w", padx=11, pady=11, font=("Segoe UI", 10, "bold")).pack(fill="x")
 		tk.Frame(rail, height=1, bg="#383838").pack(fill="x", pady=24)
-		tk.Label(rail, text="PRIVATE WORKSPACE", bg="#181818", fg="#a6a6a6",
-		         font=("Segoe UI", 9, "bold")).pack(anchor="w")
+		tk.Label(rail, text="PRIVATE WORKSPACE", bg="#181818", fg="#a6a6a6", font=("Segoe UI", 9, "bold")).pack(anchor="w")
 		main = tk.Frame(shell, bg=BACKGROUND, padx=38, pady=30)
 		main.pack(side="left", fill="both", expand=True)
-		header = tk.Frame(main, bg=INK, padx=28, pady=22,
-		                  highlightthickness=1, highlightbackground="#383838")
+		header = tk.Frame(main, bg=INK, padx=28, pady=22, highlightthickness=1, highlightbackground="#383838")
 		header.pack(fill="x", pady=(0, 24))
-		tk.Label(header, text=title, bg=INK, fg=TEXT,
-		         font=("Segoe UI", 24, "bold")).pack(anchor="w")
-		tk.Label(header, text=subtitle, bg=INK, fg="#a6a6a6",
-		         font=("Segoe UI", 11)).pack(anchor="w", pady=(5, 0))
+		tk.Label(header, text=title, bg=INK, fg=TEXT, font=("Segoe UI", 24, "bold")).pack(anchor="w")
+		tk.Label(header, text=subtitle, bg=INK, fg="#a6a6a6", font=("Segoe UI", 11)).pack(anchor="w", pady=(5, 0))
 		content = tk.Frame(main, bg=BACKGROUND)
 		content.pack(fill="both", expand=True)
 		return content
 
 	def _button(self, parent: tk.Widget, label: str, command: Any, secondary: bool = False) -> tk.Button:
 		return tk.Button(parent, text=label, command=command,
-		                 bg="#303030" if secondary else BLUE,
-		                 fg=GOLD if secondary else TEXT,
-		                 activebackground="#404040" if secondary else "#1b4cdb",
-		                 activeforeground=GOLD if secondary else TEXT,
-		                 relief="flat", bd=0, padx=22, pady=12,
-		                 font=("Segoe UI", 10, "bold"), cursor="hand2")
+			bg="#303030" if secondary else BLUE, fg=GOLD if secondary else TEXT,
+			activebackground="#404040" if secondary else "#1b4cdb", activeforeground=GOLD if secondary else TEXT,
+			relief="flat", bd=0, padx=22, pady=12, font=("Segoe UI", 10, "bold"), cursor="hand2")
 
 	def _draw_welcome_screen(self) -> None:
 		content = self._page("Raw Source Text to Relation Parser", "Choose an API provider to continue", "Connect provider")

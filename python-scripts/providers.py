@@ -59,8 +59,6 @@ class ProviderGenerationError(RuntimeError):
     pass
 
 
-# Gemini models whose standard text input/output are listed as free on Google's
-# pricing page. The Models API itself does not expose pricing information.
 FREE_GEMINI_TEXT_MODELS = (
     "gemini-2.5-flash-lite",
     "gemini-3.1-flash-lite",
@@ -86,8 +84,6 @@ def _select_text_models(provider: str, models: list[Any]) -> list[str]:
                 continue
             if "generateContent" not in item.get("supportedGenerationMethods", []):
                 continue
-            # Gemini TTS and live-audio models also advertise generateContent,
-            # but cannot return the text this CSV pipeline needs.
             if any(kind in norm for kind in ("tts", "audio", "live", "transcribe", "speech")):
                 continue
             candidates.append(model_id)

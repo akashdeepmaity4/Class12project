@@ -36,7 +36,6 @@ def prepare_provider_payload(source: str) -> str:
 	source = sanitize_source_text(source)
 	if not source:
 		raise ValueError("Source text must not be empty.")
-        # hehe
 	payload = pre_payload + source
 	return payload
 
@@ -66,12 +65,8 @@ def send_payload_to_api(
 	if key:
 		headers["Authorization"] = f"Bearer {key}"
 
-	request = urllib.request.Request(
-		endpoint,
-		data=json.dumps({"text": source_text}).encode("utf-8"),
-		headers=headers,
-		method="POST",
-	)
+	request = urllib.request.Request(endpoint, data=json.dumps({"text": source_text}).encode("utf-8"),
+		headers=headers, method="POST")
 	try:
 		with urllib.request.urlopen(request, timeout=timeout) as response:
 			return response.read().decode("utf-8-sig")
