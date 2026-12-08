@@ -58,7 +58,23 @@ class ProviderValidationError(RuntimeError):
 class ProviderGenerationError(RuntimeError):
     pass
 
+
+# Gemini models whose standard text input/output are listed as free on Google's
+# pricing page. The Models API itself does not expose pricing information.
+FREE_GEMINI_TEXT_MODELS = (
+    "gemini-2.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3.8-flash",
+)
+
 def _select_default_text_model(provider: str, models: list[Any]) -> str | None:
+    candidates = _select_text_models(provider, models)
+    return candidates[0] if candidates else None
+
+
+def _select_text_models(provider: str, models: list[Any]) -> list[str]:
+    candidates: list[str] = []
     for item in models:
         if not isinstance(item, Mapping): continue
         model_id = item.get("name" if provider == "gemini" else "id")
@@ -66,22 +82,24 @@ def _select_default_text_model(provider: str, models: list[Any]) -> str | None:
         model_id = model_id.removeprefix("models/")
         norm = model_id.lower()
         if provider == "gemini":
+            if model_id not in FREE_GEMINI_TEXT_MODELS:
+                continue
             if "generateContent" not in item.get("supportedGenerationMethods", []):
                 continue
             # Gemini TTS and live-audio models also advertise generateContent,
             # but cannot return the text this CSV pipeline needs.
             if any(kind in norm for kind in ("tts", "audio", "live", "transcribe", "speech")):
                 continue
-            return model_id
+            candidates.append(model_id)
         elif provider == "anthropic":
-            return model_id
+            candidates.append(model_id)
         elif provider == "openai" and (norm.startswith("gpt-") or norm.startswith(("o1", "o3", "o4"))):
-            return model_id
+            candidates.append(model_id)
         elif provider == "xai" and norm.startswith("grok-"):
-            return model_id
+            candidates.append(model_id)
         elif provider == "groq" and any(f in norm for f in ("llama","qwen","deepseek","gpt","mistral","gemma")) and not any(k in norm for k in ("guard","whisper","embed","tts")):
-            return model_id
-    return None
+            candidates.append(model_id)
+    return list(dict.fromkeys(candidates))
 
 
 def validate_api_key(
@@ -91,7 +109,8 @@ def validate_api_key(
     opener: Callable[..., Any] | None = None,
     timeout: int = 15,
     include_model: bool = False,
-) -> int | tuple[int, str]:
+    include_models: bool = False,
+) -> int | tuple[int, str] | tuple[int, str, list[str]]:
     config = PROVIDERS.get(provider)
     if config is None:
         raise ProviderValidationError("Choose a supported API provider.")
@@ -129,9 +148,12 @@ def validate_api_key(
         raise ProviderValidationError(f"The key is valid, but {config.label} returned no available models.")
     if not include_model:
         return len(models)
-    model_id = _select_default_text_model(provider, models)
+    model_options = _select_text_models(provider, models)
+    model_id = model_options[0] if model_options else None
     if model_id is None:
         raise ProviderValidationError(f"{config.label} returned no selectable text-generation model.")
+    if include_models:
+        return len(models), model_id, model_options
     return len(models), model_id
 
 
@@ -152,6 +174,7 @@ def generate_csv(
     *,
     opener: Callable[..., Any] | None = None,
     timeout: int = 120,
+    fallback_models: list[str] | tuple[str, ...] = (),
 ) -> str:
     config = PROVIDERS.get(provider)
     if config is None:
@@ -164,8 +187,20 @@ def generate_csv(
         raise ProviderGenerationError("The prepared payload is empty.")
 
     model_id = model_id.strip()
+    if provider == "gemini" and model_id not in FREE_GEMINI_TEXT_MODELS:
+        raise ProviderGenerationError("Only Gemini models listed as free-tier text models are allowed.")
+    model_candidates = [model_id]
     if provider == "gemini":
-        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{urllib.parse.quote(model_id.removeprefix('models/'), safe='-_.')}:generateContent"
+        model_candidates.extend(
+            candidate for candidate in fallback_models
+            if candidate in FREE_GEMINI_TEXT_MODELS and candidate != model_id
+        )
+        model_candidates.extend(
+            candidate for candidate in FREE_GEMINI_TEXT_MODELS
+            if candidate != model_id and candidate not in model_candidates
+        )
+        model_candidates = list(dict.fromkeys(model_candidates))[:3]
+    if provider == "gemini":
         body = {
             "systemInstruction": {"parts": [{"text": CSV_SYSTEM_INSTRUCTION}]},
             "contents": [{"role": "user", "parts": [{"text": payload}]}],
@@ -201,38 +236,65 @@ def generate_csv(
         headers = {"Authorization": f"Bearer {api_key.strip()}"}
 
     headers.update({"Accept": "application/json", "Content-Type": "application/json"})
-    request = urllib.request.Request(endpoint, data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-    try:
-        with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
-            response_body = response.read().decode("utf-8-sig")
-    except urllib.error.HTTPError as error:
-        response_error = error.read().decode("utf-8", errors="replace").strip()
-        if error.code == 402:
-            raise ProviderGenerationError("The provider requires payment for this request.") from None
-        if error.code in (401, 403):
-            raise ProviderGenerationError("The provider rejected the key or model access.") from None
-        if error.code == 429:
-            raise ProviderGenerationError("The provider quota or rate limit was reached.") from None
-        detail = ""
+    response_body = ""
+    for attempt, attempt_model in enumerate(model_candidates):
+        if provider == "gemini":
+            endpoint = (
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{urllib.parse.quote(attempt_model.removeprefix('models/'), safe='-_.')}:generateContent"
+            )
+            request_body = {
+                "systemInstruction": {"parts": [{"text": CSV_SYSTEM_INSTRUCTION}]},
+                "contents": [{"role": "user", "parts": [{"text": payload}]}],
+            }
+            request = urllib.request.Request(
+                endpoint, data=json.dumps(request_body).encode("utf-8"),
+                headers=headers, method="POST",
+            )
+        else:
+            request = urllib.request.Request(
+                endpoint, data=json.dumps(body).encode("utf-8"),
+                headers=headers, method="POST",
+            )
         try:
-            response_payload = json.loads(response_error)
-        except json.JSONDecodeError:
-            response_payload = None
-        if isinstance(response_payload, Mapping):
-            provider_error = response_payload.get("error", response_payload)
-            if isinstance(provider_error, Mapping):
-                detail = str(provider_error.get("message", ""))
-            elif isinstance(provider_error, str):
-                detail = provider_error
-        elif response_error:
-            detail = response_error
-        detail = " ".join(detail.split())[:600]
-        suffix = f": {detail}" if detail else ""
-        raise ProviderGenerationError(
-            f"{config.label} rejected the generation request (HTTP {error.code}){suffix}"
-        ) from None
-    except (urllib.error.URLError, TimeoutError, OSError):
-        raise ProviderGenerationError("Could not reach the provider; check your connection.") from None
+            with (opener or urllib.request.urlopen)(request, timeout=timeout) as response:
+                response_body = response.read().decode("utf-8-sig")
+            break
+        except urllib.error.HTTPError as error:
+            response_error = error.read().decode("utf-8", errors="replace").strip()
+            if provider == "gemini" and error.code in (404, 429, 500, 502, 503, 504) and attempt < len(model_candidates) - 1:
+                continue
+            if error.code == 402:
+                raise ProviderGenerationError("The provider requires payment for this request.") from None
+            if error.code in (401, 403):
+                raise ProviderGenerationError("The provider rejected the key or model access.") from None
+            if error.code == 429:
+                message = (
+                    "The provider quota or rate limit was reached after trying up to three free Gemini models."
+                    if provider == "gemini"
+                    else "The provider quota or rate limit was reached."
+                )
+                raise ProviderGenerationError(message) from None
+            detail = ""
+            try:
+                response_payload = json.loads(response_error)
+            except json.JSONDecodeError:
+                response_payload = None
+            if isinstance(response_payload, Mapping):
+                provider_error = response_payload.get("error", response_payload)
+                if isinstance(provider_error, Mapping):
+                    detail = str(provider_error.get("message", ""))
+                elif isinstance(provider_error, str):
+                    detail = provider_error
+            elif response_error:
+                detail = response_error
+            detail = " ".join(detail.split())[:600]
+            suffix = f": {detail}" if detail else ""
+            raise ProviderGenerationError(
+                f"{config.label} rejected the generation request (HTTP {error.code}){suffix}"
+            ) from None
+        except (urllib.error.URLError, TimeoutError, OSError):
+            raise ProviderGenerationError("Could not reach the provider; check your connection.") from None
     try:
         result = json.loads(response_body)
     except json.JSONDecodeError:

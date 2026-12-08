@@ -4,10 +4,12 @@ import importlib.util
 import csv
 import os
 import queue
+import sqlite3
 import subprocess
 import sys
 import threading
 import tkinter as tk
+from tkinter import font as tkfont
 from types import SimpleNamespace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
@@ -103,6 +105,7 @@ class TextRelationParserApp:
         api_key: str = "",
         model_id: str = "",
         on_back: Callable[[], None] | None = None,
+        model_options: list[str] | None = None,
     ) -> None:
         self.root = root
         self.on_back = on_back
@@ -115,6 +118,7 @@ class TextRelationParserApp:
         self.provider = provider
         self.api_key = api_key
         self.model_id = model_id
+        self.model_options = model_options or ([model_id] if model_id else [])
         self.database_backend = "csv"
         self.mysql_config: dict[str, Any] | None = None
         self.source = ""
@@ -620,7 +624,8 @@ class TextRelationParserApp:
                     raise ValueError("MySQL connection settings are missing.")
                 connection = parser.connect_mysql(**mysql_config)
             csv_response = _load_provider_module().generate_csv(
-                self.provider, self.api_key, self.model_id, payload
+                self.provider, self.api_key, self.model_id, payload,
+                fallback_models=self.model_options,
             )
             result = parser.save_provider_csv(
                 source,
@@ -758,21 +763,56 @@ class TextRelationParserApp:
             text="RESULT PREVIEW",
             bg=CANVAS_BACKGROUND,
             fg=TEXT,
-            font=("Segoe UI", 22, "bold"),
+            font=("Segoe UI", 26, "bold"),
         ).pack(anchor="w")
         tk.Label(
             container,
             text=str(self.result_csv_path),
             bg=CANVAS_BACKGROUND,
             fg="#a6a6a6",
-            font=("Segoe UI", 9),
+            font=("Segoe UI", 11),
             anchor="w",
         ).pack(fill="x", pady=(4, 16))
+
+        sql_panel = tk.Frame(container, bg="#242424", padx=12, pady=10)
+        sql_panel.pack(fill="x", pady=(0, 12))
+        tk.Label(
+            sql_panel,
+            text="SQL COMMAND · temporary SQLite copy of this CSV",
+            bg="#242424",
+            fg=GOLD,
+            font=("Segoe UI", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 6))
+        sql_actions = tk.Frame(sql_panel, bg="#242424")
+        sql_actions.pack(side="right", fill="y", padx=(10, 0))
+        self._form_button(sql_actions, "Run SQL", self._run_preview_sql).pack(fill="x")
+        self._form_button(sql_actions, "Show CSV", self._show_preview_csv, secondary=True).pack(fill="x", pady=(6, 0))
+        self.preview_sql_entry = tk.Text(
+            sql_panel, height=3, wrap="none", undo=True,
+            bg="#303030", fg=TEXT, insertbackground=GOLD,
+            relief="flat", font=("Consolas", 11), padx=8, pady=6,
+        )
+        self.preview_sql_entry.pack(side="left", fill="both", expand=True)
+        sql_scroll = ttk.Scrollbar(sql_panel, orient="vertical", command=self.preview_sql_entry.yview)
+        sql_scroll.pack(side="left", fill="y")
+        self.preview_sql_entry.configure(yscrollcommand=sql_scroll.set)
+        self.preview_sql_entry.insert("1.0", "SELECT * FROM results LIMIT 50;")
+        self.preview_sql_entry.bind("<Control-Return>", self._run_preview_sql)
+        self.preview_status = tk.Label(
+            sql_panel,
+            text="Run one SQLite statement at a time. Changes affect this temporary copy only.",
+            bg="#242424", fg="#a6a6a6", font=("Segoe UI", 10), anchor="w",
+        )
+        self.preview_status.pack(side="bottom", fill="x", pady=(6, 0))
+
+        self.preview_records = records
+        self.preview_headers = list(records[0]) if records else []
+        self._create_preview_sql_database(records, self.preview_headers)
 
         table_frame = tk.Frame(container, bg="#383838", padx=1, pady=1)
         table_frame.pack(fill="both", expand=True)
 
-        headers = list(records[0]) if records else []
+        headers = self.preview_headers
         columns = tuple(f"column_{index}" for index in range(len(headers)))
         style = ttk.Style(self.root)
         if "clam" in style.theme_names():
@@ -782,14 +822,14 @@ class TextRelationParserApp:
             background="#242424",
             foreground=TEXT,
             fieldbackground="#242424",
-            rowheight=28,
-            font=("Segoe UI", 10),
+            rowheight=34,
+            font=("Segoe UI", 12),
         )
         style.configure(
             "Preview.Treeview.Heading",
             background="#303030",
             foreground=GOLD,
-            font=("Segoe UI", 10, "bold"),
+            font=("Segoe UI", 12, "bold"),
             relief="flat",
         )
         style.map("Preview.Treeview", background=[("selected", BLUE)], foreground=[("selected", TEXT)])
@@ -810,17 +850,21 @@ class TextRelationParserApp:
         table_frame.grid_rowconfigure(0, weight=1)
         table_frame.grid_columnconfigure(0, weight=1)
 
-        for column, heading in zip(columns, headers):
+        row_values = [tuple(record[header] for header in headers) for record in records]
+        for index, (column, heading) in enumerate(zip(columns, headers)):
             table.heading(column, text=heading, anchor="w")
             table.column(
                 column,
-                width=min(max(len(heading) * 9 + 32, 110), 320),
+                width=self._preview_column_width(heading, row_values, index),
                 minwidth=90,
-                stretch=True,
+                stretch=False,
                 anchor="w",
             )
-        for record in records:
-            table.insert("", "end", values=tuple(record[header] for header in headers))
+        for values in row_values:
+            table.insert("", "end", values=values)
+        self.preview_table = table
+        self.preview_wheel_remainder = 0
+        table.bind("<MouseWheel>", self._scroll_preview_wheel)
 
         footer = tk.Frame(container, bg=CANVAS_BACKGROUND)
         footer.pack(fill="x", pady=(14, 0))
@@ -831,6 +875,7 @@ class TextRelationParserApp:
             fg="#a6a6a6",
             font=("Segoe UI", 10),
         ).pack(side="left", pady=8)
+        self.preview_count_label = footer.winfo_children()[0]
         tk.Button(
             footer,
             text="← Back to Results",
@@ -845,6 +890,142 @@ class TextRelationParserApp:
             font=("Segoe UI", 10, "bold"),
             cursor="hand2",
         ).pack(side="right")
+
+    def _create_preview_sql_database(self, records: list[dict[str, str]], headers: list[str]) -> None:
+        """Create an isolated SQLite copy for preview-screen commands."""
+        old_connection = getattr(self, "preview_sql_connection", None)
+        if old_connection is not None:
+            old_connection.close()
+        self.preview_sql_connection = sqlite3.connect(":memory:")
+        self.preview_sql_connection.enable_load_extension(False)
+
+        def authorize_preview_sql(action: int, argument_one: str | None,
+                                  argument_two: str | None, _database: str | None,
+                                  _trigger: str | None) -> int:
+            if action in (sqlite3.SQLITE_ATTACH, sqlite3.SQLITE_DETACH):
+                return sqlite3.SQLITE_DENY
+            if action == sqlite3.SQLITE_FUNCTION and (argument_two or argument_one or "").lower() == "load_extension":
+                return sqlite3.SQLITE_DENY
+            return sqlite3.SQLITE_OK
+
+        self.preview_sql_connection.set_authorizer(authorize_preview_sql)
+        if not headers:
+            return
+        quoted_headers = ['"' + header.replace('"', '""') + '"' for header in headers]
+        definitions = ", ".join(f"{column} TEXT" for column in quoted_headers)
+        self.preview_sql_connection.execute(f"CREATE TABLE results ({definitions})")
+        placeholders = ", ".join("?" for _ in headers)
+        values = [tuple(record.get(header, "") for header in headers) for record in records]
+        self.preview_sql_connection.executemany(
+            f"INSERT INTO results VALUES ({placeholders})", values
+        )
+        self.preview_sql_connection.commit()
+
+    def _run_preview_sql(self, _event: Any = None) -> str:
+        """Run one SQLite statement against the in-memory preview copy."""
+        statement = self.preview_sql_entry.get("1.0", "end-1c").strip()
+        if not statement:
+            self.preview_status.config(text="Enter a SQL statement first.", fg="#ffb4a2")
+            return "break"
+        command = statement.lstrip().split(None, 1)[0].rstrip(";").upper()
+        allowed_commands = {
+            "SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "REPLACE",
+            "CREATE", "ALTER", "DROP", "EXPLAIN", "BEGIN", "COMMIT",
+            "ROLLBACK", "SAVEPOINT", "RELEASE",
+        }
+        if command not in allowed_commands:
+            self.preview_status.config(
+                text="Use a SQLite query or data/schema command. File and connection commands are blocked.",
+                fg="#ffb4a2",
+            )
+            return "break"
+        try:
+            cursor = self.preview_sql_connection.execute(statement)
+            if cursor.description:
+                headers = [column[0] for column in cursor.description]
+                rows = cursor.fetchall()
+                self._display_preview_rows(headers, rows)
+                self.preview_count_label.config(
+                    text=f"SQL result · {len(rows)} row(s) · {len(headers)} column(s)"
+                )
+                self.preview_status.config(
+                    text="Query complete. The CSV file and any MySQL table are unchanged.",
+                    fg="#a6a6a6",
+                )
+            else:
+                self.preview_sql_connection.commit()
+                self.preview_status.config(
+                    text=f"Command complete · {max(cursor.rowcount, 0)} row(s) affected in the temporary copy only.",
+                    fg="#a6a6a6",
+                )
+                self._show_preview_sql_table()
+        except sqlite3.Error as error:
+            self.preview_sql_connection.rollback()
+            self.preview_status.config(text=f"SQL error: {error}", fg="#ffb4a2")
+        return "break"
+
+    def _display_preview_rows(self, headers: list[str], rows: list[tuple[Any, ...]]) -> None:
+        columns = tuple(f"sql_column_{index}" for index in range(len(headers)))
+        self.preview_table.configure(columns=columns, displaycolumns=columns)
+        for item in self.preview_table.get_children():
+            self.preview_table.delete(item)
+        for index, (column, heading) in enumerate(zip(columns, headers)):
+            self.preview_table.heading(column, text=heading, anchor="w")
+            self.preview_table.column(
+                column,
+                width=self._preview_column_width(heading, rows, index),
+                minwidth=90,
+                stretch=False,
+                anchor="w",
+            )
+        for row in rows:
+            self.preview_table.insert("", "end", values=row)
+
+    def _preview_column_width(
+        self, heading: str, rows: list[tuple[Any, ...]], index: int
+    ) -> int:
+        measure = tkfont.Font(self.root, font=("Segoe UI", 12)).measure
+        widest = measure(str(heading))
+        for row in rows[:200]:
+            if index < len(row):
+                widest = max(widest, measure(str(row[index])))
+        return min(max(widest + 42, 130), 520)
+
+    def _scroll_preview_wheel(self, event: Any) -> str:
+        self.preview_wheel_remainder += event.delta
+        row_steps = int(self.preview_wheel_remainder / 120)
+        if row_steps:
+            self.preview_table.yview_scroll(-row_steps, "units")
+            self.preview_wheel_remainder -= row_steps * 120
+        return "break"
+
+    def _show_preview_sql_table(self) -> None:
+        try:
+            cursor = self.preview_sql_connection.execute("SELECT * FROM results")
+            headers = [column[0] for column in cursor.description]
+            rows = cursor.fetchall()
+        except sqlite3.Error:
+            headers, rows = [], []
+        self._display_preview_rows(headers, rows)
+        self.preview_count_label.config(
+            text=f"Temporary results table · {len(rows)} row(s) · {len(headers)} column(s)"
+        )
+
+    def _show_preview_csv(self) -> None:
+        """Reset the table view and SQL database from the saved CSV."""
+        self._create_preview_sql_database(self.preview_records, self.preview_headers)
+        self._display_preview_rows(
+            self.preview_headers,
+            [tuple(record.get(header, "") for header in self.preview_headers)
+             for record in self.preview_records],
+        )
+        self.preview_count_label.config(
+            text=f"{len(self.preview_records)} row(s) · {len(self.preview_headers)} column(s) · CSV read-only"
+        )
+        self.preview_status.config(
+            text="Preview reset from the saved CSV. SQL changes were temporary.",
+            fg="#a6a6a6",
+        )
 
     def _draw_success_screen_from_preview(self) -> None:
         """Return from stage six to the existing results screen."""

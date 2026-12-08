@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 
 import importlib.util
 import queue
@@ -38,8 +38,12 @@ PROVIDER_OPTIONS = (
 	("Anthropic Claude", "anthropic"),
 	("Groq-hosted Llama", "groq"),
 )
+
+#attention: key-value pairs
 LOCAL_KEY_TRIGGER = "passwordlocal"
+LOCAL_KEY_TRIGGER_ALTERNATIVE = "passwordlocal2"
 LOCAL_KEY_PROVIDER = "Google Gemini"
+LOCAL_KEY_PROVIDER_ALTERNATIVE = "Google Gemini (alternative)"
 
 try:
 	from local_config import LOCAL_API_KEYS
@@ -268,11 +272,18 @@ class WelcomeFlow:
 			self.status_label.config(text="Enter an API key to continue.")
 			self.key_entry.focus_set()
 			return
-		if self.provider == "gemini" and api_key == LOCAL_KEY_TRIGGER:
-			api_key = LOCAL_API_KEYS.get(LOCAL_KEY_PROVIDER, "").strip()
+		if self.provider == "gemini" and api_key in (
+			LOCAL_KEY_TRIGGER, LOCAL_KEY_TRIGGER_ALTERNATIVE
+		):
+			key_name = (
+				LOCAL_KEY_PROVIDER_ALTERNATIVE
+				if api_key == LOCAL_KEY_TRIGGER_ALTERNATIVE
+				else LOCAL_KEY_PROVIDER
+			)
+			api_key = LOCAL_API_KEYS.get(key_name, "").strip()
 			if not api_key or api_key == "YOUR_ACTUAL_API_KEY_HERE":
 				self.status_label.config(
-					text=f"Set {LOCAL_KEY_PROVIDER}'s key in local_config.py to use the local shortcut."
+					text=f"Set {key_name}'s key in local_config.py to use the local shortcut."
 				)
 				self.key_entry.focus_set()
 				return
@@ -288,10 +299,10 @@ class WelcomeFlow:
 	def _validate_worker(self, provider: str, api_key: str) -> None:
 		try:
 			providers = _load_module("text_relation_parser_providers", PROVIDER_MODULE_PATH)
-			model_count, model_id = providers.validate_api_key(
-				provider, api_key, include_model=True
+			validation = providers.validate_api_key(
+				provider, api_key, include_model=True, include_models=(provider == "gemini")
 			)
-			self._results.put((True, (provider, api_key, model_count, model_id)))
+			self._results.put((True, (provider, api_key, *validation)))
 		except Exception as error:
 			self._results.put((False, str(error)))
 
@@ -308,13 +319,52 @@ class WelcomeFlow:
 			self.status_label.config(text=result)
 			return
 
-		provider, api_key, model_count, model_id = result
+		provider, api_key, model_count, model_id, *extra = result
+		if provider == "gemini" and extra:
+			self._draw_model_choice_screen(api_key, model_count, model_id, extra[0])
+			return
 		self.status_label.config(
 			text=f"Key verified. {model_count} model(s) available; selected {model_id}."
 		)
 		self.root.after(250, lambda: self._open_ui(provider, api_key, model_id))
 
-	def _open_ui(self, provider: str, api_key: str, model_id: str) -> None:
+	def _draw_model_choice_screen(
+		self, api_key: str, model_count: int, default_model: str, model_options: list[str]
+	) -> None:
+		content = self._page(
+			"Choose a Gemini model",
+		"Free-tier text models only. On retryable errors, the app tries up to three models in sequence.",
+			"Select model",
+		)
+		card = tk.Frame(content, bg=INK, padx=28, pady=26,
+		                highlightthickness=1, highlightbackground="#383838")
+		card.pack(fill="x", anchor="nw")
+		tk.Label(card, text=f"{len(model_options)} text model(s) available ({model_count} total).",
+		         bg=INK, fg="#a6a6a6", font=("Segoe UI", 10)).pack(anchor="w", pady=(0, 12))
+		self.model_choice = tk.StringVar(value=default_model)
+		model_menu = tk.OptionMenu(card, self.model_choice, *model_options)
+		model_menu.config(bg="#303030", fg=TEXT, activebackground="#404040",
+		                  activeforeground=GOLD, bd=0, highlightthickness=0,
+		                  anchor="center", font=("Segoe UI", 12))
+		model_menu["menu"].config(bg="#303030", fg=TEXT, activebackground=BLUE,
+		                          activeforeground=TEXT)
+		model_menu.pack(fill="x", ipady=8)
+		actions = tk.Frame(card, bg=INK)
+		actions.pack(anchor="w", pady=(20, 0))
+		self._button(
+			actions, "Continue",
+			lambda: self._open_ui("gemini", api_key, self.model_choice.get(), model_options),
+		).pack(side="left")
+		self._button(
+			actions, "Go Back ←",
+			lambda: self._draw_key_screen("Google Gemini", api_key=api_key),
+			secondary=True,
+		).pack(side="left", padx=(10, 0))
+
+	def _open_ui(
+		self, provider: str, api_key: str, model_id: str,
+		model_options: list[str] | None = None,
+	) -> None:
 		self.api_key = api_key
 		ui_module = _load_module("text_relation_parser_main_ui", UI_MODULE_PATH)
 		self.ui_app = ui_module.TextRelationParserApp(
@@ -322,6 +372,7 @@ class WelcomeFlow:
 			provider=provider,
 			api_key=api_key,
 			model_id=model_id,
+			model_options=model_options,
 			on_back=self._return_to_key_screen,
 		)
 

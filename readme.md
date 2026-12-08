@@ -26,8 +26,9 @@ MySQL output requires a reachable MySQL server and valid connection credentials.
 ```python
 LOCAL_API_KEYS = {
     "Google Gemini": "AKASH-API-KEY-HERE"
+    "Google Gemini" : "AKASH-API-KEY-HERE-2ND"
     }
 ```
 
-- fill this with an API for testing from akash
+- fill these with an API for testing from akash
 - password for demo = 'passwordlocal'

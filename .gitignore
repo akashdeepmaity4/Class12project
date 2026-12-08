@@ -15,10 +15,12 @@ desktop.ini
 temp-csv/
 *.sb
 *.sh
-
+local_config.py
+local_config.*
 temp-csv/
 smoke_test.py
 tests/
 test_*.py
 *_test.py
 to-show.md
+*.-fallback.txt
