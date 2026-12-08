@@ -23,4 +23,5 @@ tests/
 test_*.py
 *_test.py
 to-show.md
+*.zip
 *.-fallback.txt

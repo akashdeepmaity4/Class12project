@@ -104,8 +104,8 @@ class TextRelationParserApp:
             self._draw_database_choice_screen()
         else:
             self._draw_welcome_screen()
-    def _draw_shell(self) -> tk.Canvas:
-        canvas = tk.Canvas(self.root, width=567, height=573, bg=CANVAS_BACKGROUND, highlightthickness=0)
+    def _draw_shell(self, width: int = 567, height: int = 573) -> tk.Canvas:
+        canvas = tk.Canvas(self.root, width=width, height=height, bg=CANVAS_BACKGROUND, highlightthickness=0)
         canvas.pack(fill="both", expand=True)
         return canvas
 
@@ -114,13 +114,14 @@ class TextRelationParserApp:
             child.destroy()
         self.root.geometry(_scale_geometry(self.root, "567x573"))
         self.root.resizable(False, False)
-        canvas = self._draw_shell()
+        width, height = (self.root.scale_value(n) if hasattr(self.root, "scale_value") else n for n in (567, 573)); sx, sy = width / 567, height / 573
+        canvas = self._draw_shell(width, height)
         title_size = 30 if len(title) < 22 else 25 if len(title) < 32 else 20
-        image = _load_graphics_module().render_screen(567, 573, title=title, subtitle=subtitle, title_size=title_size)
+        image = _load_graphics_module().render_screen(width, height, title=title, subtitle=subtitle, title_size=round(title_size * sx), subtitle_size=round(12 * sx))
         canvas.art_image = image
         canvas.create_image(0, 0, image=image, anchor="nw")
         content = tk.Frame(canvas, bg=GOLD, padx=5, pady=5)
-        canvas.create_window(283, 330, width=385, height=300, window=content)
+        canvas.create_window(width // 2, round(360 * sy), width=round(440 * sx), height=round(360 * sy), window=content)
         _center_window(self.root)
         return content
     @staticmethod
@@ -138,25 +139,25 @@ class TextRelationParserApp:
     @staticmethod
     def _form_card(parent: tk.Widget) -> tk.Frame:
         card = tk.Frame(parent, bg=INK, padx=10, pady=10)
-        card.pack(fill="x", anchor="nw")
+        card.pack(fill="both", expand=True)
         return card
 
     def _draw_welcome_screen(self) -> None:
         content = self._build_form("Raw Source Text to Relation Parser", "Enter an API key to begin a session.")
         card = self._form_card(content)
-        tk.Label(card, text='API key', bg=INK, fg=TEXT, font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 8))
+        tk.Label(card, text='API key', bg=INK, fg=TEXT, font=('Segoe UI', 12, 'bold')).pack(anchor='w', pady=(0, 8))
         self.key_entry = tk.Entry(
             card,
             show="•",
-            relief="flat", bd=0, bg=INK, fg=TEXT,
+            relief="solid", bd=2, bg="#dddddd", fg=TEXT,
             insertbackground=TEXT,
-            font=("Segoe UI", 12),
+            font=("Segoe UI", 14),
         )
         self.key_entry.pack(fill="x", ipady=12)
         actions = tk.Frame(card, bg=INK)
-        actions.pack(anchor="w", pady=(20, 0))
-        self._form_button(actions, "Continue", self._accept_api_key).pack(side="left")
-        self._form_button(actions, "Go Back ←", self.root.destroy, secondary=True).pack(side="left", padx=(10, 0))
+        actions.pack(side="bottom", fill="x", pady=(20, 0))
+        self._form_button(actions, "Continue", self._accept_api_key).pack(fill="x")
+        self._form_button(actions, "Go Back ←", self.root.destroy, secondary=True).pack(fill="x", pady=(8, 0))
         self.key_entry.bind("<Return>", lambda _event: self._accept_api_key())
         self.key_entry.focus_set()
     def _accept_api_key(self) -> None:
@@ -171,17 +172,17 @@ class TextRelationParserApp:
     def _draw_input_screen(self, source: str = "") -> None:
         content = self._build_form("Text-Relation Parser", "Paste the text you want to structure")
         card = self._form_card(content)
-        tk.Label(card, text='SOURCE TEXT', bg=INK, fg=TEXT, font=('Segoe UI', 9, 'bold')).pack(anchor='w', pady=(0, 10))
+        tk.Label(card, text='SOURCE TEXT', bg=INK, fg=TEXT, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 10))
         self.source_text = tk.Text(
             card,
             wrap="word",
-            relief="flat",
-            bd=0,
-            bg=INK,
+            relief="solid",
+            bd=1,
+            bg="#dddddd",
             fg=TEXT,
-            insertbackground=GOLD,
+            insertbackground=TEXT,
             font=("Segoe UI", 11), padx=8, pady=8,
-            height=8,
+            height=10,
         )
         self.source_text.pack(fill="both", expand=True)
         self.status_label = tk.Label(card, text=f'Selected model: {self.model_id}' if self.provider else '', bg=INK, fg=TEXT, anchor='w', font=('Segoe UI', 9), wraplength=340)
@@ -189,13 +190,13 @@ class TextRelationParserApp:
         if source:
             self.source_text.insert("1.0", source)
         actions = tk.Frame(content, bg=INK)
-        actions.pack(anchor="w", pady=(8, 0))
+        actions.pack(side="bottom", fill="x", pady=(8, 0))
         self.process_button = self._form_button(actions, "PROCESS", self._start_pipeline)
-        self.process_button.pack(side="left")
+        self.process_button.pack(fill="x")
         def go_back() -> None:
             self.source = self.source_text.get("1.0", "end-1c")
             self._draw_main_screen()
-        self._form_button(actions, "Go Back ←", go_back, secondary=True).pack(side="left", padx=(10, 0))
+        self._form_button(actions, "Go Back ←", go_back, secondary=True).pack(fill="x", pady=(8, 0))
         self.processing = False
 
     def _draw_main_screen(self) -> None:
@@ -206,7 +207,7 @@ class TextRelationParserApp:
         tk.Label(card, text='Paste text directly or load a local text file.', bg=INK, fg=TEXT, font=('Segoe UI', 10)).pack(anchor='w', pady=(0, 14))
         self._form_button(card, "Talk it out!", self._open_text_entry).pack(anchor="w", fill="x", pady=(0, 10))
         self._form_button(card, "Upload file", self._upload_text_file).pack(anchor="w", fill="x")
-        self._form_button(content, "Go Back ←", self._go_back_to_key_screen, secondary=True).pack(anchor="w", pady=(18, 0))
+        self._form_button(content, "Go Back ←", self._go_back_to_key_screen, secondary=True).pack(side="bottom", fill="x", pady=(8, 0))
 
     def _draw_database_choice_screen(self) -> None:
         content = self._build_form("Choose output", "Select where your structured data will be stored")
@@ -430,7 +431,7 @@ class TextRelationParserApp:
         tk.Label(card, text=str(csv_path.parent), bg=INK, fg=TEXT, font=('Segoe UI', 9), wraplength=335).pack(anchor='w', pady=(0, 12))
         self._form_button(card, "Preview File", self._preview_result_file).pack(fill="x", pady=(0, 10))
         self._form_button(card, "Open File Location", self._open_result_location).pack(fill="x")
-        self._form_button(content, 'Go Back ←', lambda: self._draw_input_screen(source=self.source), secondary=True).pack(anchor='w', pady=(18, 0))
+        self._form_button(content, 'Go Back ←', lambda: self._draw_input_screen(source=self.source), secondary=True).pack(side='bottom', fill='x', pady=(8, 0))
 
     def _preview_result_file(self) -> None:
         """Preview rows from the saved CSV file."""

@@ -63,14 +63,15 @@ class WelcomeFlow:
 			child.destroy()
 		self.root.geometry(_scale_geometry(self.root, "520x555"))
 		self.root.resizable(False, False)
-		canvas = tk.Canvas(self.root, width=520, height=555, bg=BACKGROUND, highlightthickness=0)
+		width, height = (self.root.scale_value(n) if hasattr(self.root, "scale_value") else n for n in (520, 555)); sx, sy = width / 520, height / 555
+		canvas = tk.Canvas(self.root, width=width, height=height, bg=BACKGROUND, highlightthickness=0)
 		canvas.pack(fill="both", expand=True)
 		title_size = 19 if len(title) >= 30 else 26 if len(title) < 19 else 23
-		image = _load_module('text_relation_parser_ui_graphics', GRAPHICS_MODULE_PATH).render_screen(520, 555, title=title, subtitle=subtitle, title_size=title_size)
+		image = _load_module('text_relation_parser_ui_graphics', GRAPHICS_MODULE_PATH).render_screen(width, height, title=title, subtitle=subtitle, title_size=round(title_size * sx), subtitle_size=round(12 * sx))
 		canvas.art_image = image
 		canvas.create_image(0, 0, image=image, anchor="nw")
 		content = tk.Frame(canvas, bg=INK, padx=4, pady=4)
-		canvas.create_window(260, 320, width=390, height=280, window=content)
+		canvas.create_window(width // 2, round(350 * sy), width=round(405 * sx), height=round(350 * sy), window=content)
 		_center_window(self.root)
 		return content
 	def _button(self, parent: tk.Widget, label: str, command: Any, secondary: bool = False) -> tk.Button:
@@ -81,8 +82,8 @@ class WelcomeFlow:
 
 	def _draw_welcome_screen(self) -> None:
 		content = self._page("Raw Source Text to Relation Parser", "Choose an API provider to continue")
-		card = tk.Frame(content, bg=INK, padx=18, pady=16)
-		card.pack(fill="x", anchor="nw")
+		card = tk.Frame(content, bg=INK, padx=24, pady=20)
+		card.pack(fill="both", expand=True)
 		tk.Label(card, text='API PROVIDER', bg=INK, fg=TEXT, font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 8))
 		selected_label = next((label for label, provider_id in PROVIDER_OPTIONS if provider_id == self.provider), PROVIDER_OPTIONS[0][0])
 		self.provider_var = tk.StringVar(value=selected_label)
@@ -94,9 +95,9 @@ class WelcomeFlow:
 		self.provider_menu["menu"].config(bg=INK, fg=TEXT, activebackground=GOLD, activeforeground=INK)
 		self.provider_menu.pack(fill="x", ipady=8)
 		actions = tk.Frame(card, bg=INK)
-		actions.pack(anchor="w", pady=(20, 0))
-		self._button(actions, "Continue", self._select_provider).pack(side="left")
-		self._button(actions, "Exit", self.root.destroy, secondary=True).pack(side="left", padx=(10, 0))
+		actions.pack(side="bottom", fill="x", pady=(20, 0))
+		self._button(actions, "Continue", self._select_provider).pack(fill="x")
+		self._button(actions, "Exit", self.root.destroy, secondary=True).pack(fill="x", pady=(8, 0))
 		self.provider_menu.bind("<Return>", lambda _event: self._select_provider())
 	def _select_provider(self) -> None:
 		label = self.provider_var.get()
@@ -107,11 +108,11 @@ class WelcomeFlow:
 
 	def _draw_key_screen(self, provider_label: str, api_key: str = "") -> None:
 		content = self._page("API key", f"Enter your {provider_label} key to continue")
-		card = tk.Frame(content, bg=INK, padx=18, pady=16)
-		card.pack(fill="x", anchor="nw")
+		card = tk.Frame(content, bg=INK, padx=24, pady=20)
+		card.pack(fill="both", expand=True)
 		tk.Label(card, text='API KEY', bg=INK, fg=TEXT, font=('Segoe UI', 10, 'bold')).pack(anchor='w', pady=(0, 8))
 		self.key_entry = tk.Entry(
-			card, show="•", relief="flat", bd=0, bg=INK,
+			card, show="•", relief="solid", bd=2, bg="#dddddd",
 			fg=TEXT, insertbackground=TEXT, font=("Segoe UI", 12),
 		)
 		self.key_entry.pack(fill="x", ipady=12)
@@ -120,9 +121,9 @@ class WelcomeFlow:
 		self.status_label = tk.Label(card, text='One non-generative model-list request will verify the key.', bg=INK, fg=TEXT, font=('Segoe UI', 9), wraplength=340, anchor='w')
 		self.status_label.pack(fill="x", pady=(14, 0))
 		actions = tk.Frame(card, bg=INK)
-		actions.pack(anchor="w", pady=(20, 0))
-		self._button(actions, "Continue", self._validate_key).pack(side="left")
-		self._button(actions, "Go Back ←", self._draw_welcome_screen, secondary=True).pack(side="left", padx=(10, 0))
+		actions.pack(side="bottom", fill="x", pady=(20, 0))
+		self._button(actions, "Continue", self._validate_key).pack(fill="x")
+		self._button(actions, "Go Back ←", self._draw_welcome_screen, secondary=True).pack(fill="x", pady=(8, 0))
 		self.key_entry.bind("<Return>", lambda _event: self._validate_key())
 		self.key_entry.focus_set()
 		self.validation_button = actions.winfo_children()[0]
@@ -184,8 +185,8 @@ class WelcomeFlow:
 		self, api_key: str, model_count: int, default_model: str, model_options: list[str]
 	) -> None:
 		content = self._page('Choose a Gemini model', 'Free-tier text models only. On retryable errors, the app tries up to three models in sequence.')
-		card = tk.Frame(content, bg=INK, padx=18, pady=16)
-		card.pack(fill="x", anchor="nw")
+		card = tk.Frame(content, bg=INK, padx=24, pady=20)
+		card.pack(fill="both", expand=True)
 		tk.Label(card, text=f'{len(model_options)} text model(s) available ({model_count} total).', bg=INK, fg=TEXT, font=('Segoe UI', 10)).pack(anchor='w', pady=(0, 12))
 		self.model_choice = tk.StringVar(value=default_model)
 		model_menu = tk.OptionMenu(card, self.model_choice, *model_options)
@@ -196,9 +197,9 @@ class WelcomeFlow:
 		                          activeforeground=INK)
 		model_menu.pack(fill="x", ipady=8)
 		actions = tk.Frame(card, bg=INK)
-		actions.pack(anchor="w", pady=(20, 0))
-		self._button(actions, 'Continue', lambda: self._open_ui('gemini', api_key, self.model_choice.get(), model_options)).pack(side='left')
-		self._button(actions, 'Go Back ←', lambda: self._draw_key_screen('Google Gemini', api_key=api_key), secondary=True).pack(side='left', padx=(10, 0))
+		actions.pack(side="bottom", fill="x", pady=(20, 0))
+		self._button(actions, 'Continue', lambda: self._open_ui('gemini', api_key, self.model_choice.get(), model_options)).pack(fill="x")
+		self._button(actions, 'Go Back ←', lambda: self._draw_key_screen('Google Gemini', api_key=api_key), secondary=True).pack(fill="x", pady=(8, 0))
 
 	def _open_ui(
 		self, provider: str, api_key: str, model_id: str,

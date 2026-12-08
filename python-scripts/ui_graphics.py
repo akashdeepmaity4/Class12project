@@ -18,7 +18,7 @@ def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.I
             continue
     return ImageFont.load_default(size=size * SCALE)
 def render_screen(width: int, height: int, *, title: str, subtitle: str = "",
-                  title_size: int = 30) -> ImageTk.PhotoImage:
+                  title_size: int = 30, subtitle_size: int = 12) -> ImageTk.PhotoImage:
     px = lambda value: value * SCALE
     image = Image.new("RGB", (px(width), px(height)), BACKGROUND)
     draw = ImageDraw.Draw(image)
@@ -36,6 +36,6 @@ def render_screen(width: int, height: int, *, title: str, subtitle: str = "",
     draw.text((px(width // 2), px(int(height * .17))), title, font=title_font, fill="#333333", anchor="mm")
     if subtitle:
         draw.multiline_text((px(width // 2), px(int(height * .27))), textwrap.fill(subtitle, width=max(24, width // 11)),
-                            font=_font(12), fill="#555555", anchor="mm", align="center", spacing=px(3))
+                            font=_font(subtitle_size), fill="#555555", anchor="mm", align="center", spacing=px(3))
     image = image.resize((width, height), Image.Resampling.LANCZOS)
     return ImageTk.PhotoImage(image)
