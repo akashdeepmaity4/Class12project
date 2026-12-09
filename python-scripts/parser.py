@@ -201,6 +201,13 @@ def save_records_to_mysql(
 		cursor.execute(f"USE {database}")
 		column_definitions = ", ".join(f"{column} TEXT" for column in columns)
 		cursor.execute(f"CREATE TABLE IF NOT EXISTS {table} ({column_definitions})")
+		# Provider output can have a different set of headers on a later run.
+		# Keep the append-only table usable by adding new CSV columns as TEXT.
+		cursor.execute(f"SHOW COLUMNS FROM {table}")
+		existing_columns = {str(row[0]).casefold() for row in cursor.fetchall()}
+		for header, column in zip(headers, columns):
+			if header.casefold() not in existing_columns:
+				cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} TEXT")
 		column_list = ", ".join(columns)
 		placeholders = ", ".join("%s" for _ in headers)
 		cursor.executemany(
