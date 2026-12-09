@@ -1,4 +1,4 @@
-from __future__ import annotations
+﻿from __future__ import annotations
 import importlib.util
 import queue
 import sys
@@ -177,7 +177,7 @@ class WelcomeFlow:
 				return
 		self.validating = True
 		self.validation_button.configure(state="disabled")
-		self.status_label.config(text="Checking the key… no prompt or source text is sent.")
+		self.status_label.config(text="Validating key, please wait...")
 		threading.Thread(target=self._validate_worker, args=(self.provider, api_key), daemon=True).start()
 		self.root.after(100, self._poll_validation)
 	def _validate_worker(self, provider: str, api_key: str) -> None:

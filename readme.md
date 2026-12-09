@@ -18,6 +18,7 @@ python run.py
 
 `Pillow` and `tkinter-unblur` are bundled in `vendor/`, so the UI runs offline with no install step and the folder can be moved anywhere. `tkinter` ships with Python, and `mysql-connector-python` is expected to be installed already (it is only needed for MySQL output). To install everything normally instead, run `pip install -r requirements.txt`.
 
+
 MySQL output requires a reachable MySQL server and valid connection credentials. CSV files are written to `temp-csv/`.
 
 ## In case of cloning from GitHub

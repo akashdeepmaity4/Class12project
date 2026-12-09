@@ -510,7 +510,7 @@ class TextRelationParserApp:
         tk.Label(container, text=str(self.result_csv_path), bg=CANVAS_BACKGROUND, fg=TEXT, font=('Segoe UI', 11), anchor='w').pack(fill='x', pady=(4, 16))
         sql_panel = tk.Frame(container, bg=INK, padx=12, pady=10)
         sql_panel.pack(fill="x", pady=(0, 12))
-        tk.Label(sql_panel, text='SQL COMMAND · temporary SQLite copy of this CSV', bg=INK, fg=TEXT, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
+        tk.Label(sql_panel, text='SQL COMMAND', bg=INK, fg=TEXT, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
         sql_actions = tk.Frame(sql_panel, bg=INK)
         sql_actions.pack(side="right", fill="y", padx=(10, 0))
         self._form_button(sql_actions, "Run SQL", self._run_preview_sql).pack(fill="x")
@@ -526,7 +526,7 @@ class TextRelationParserApp:
         self.preview_sql_entry.configure(yscrollcommand=sql_scroll.set)
         self.preview_sql_entry.insert("1.0", "SELECT * FROM results LIMIT 50;")
         self.preview_sql_entry.bind("<Control-Return>", self._run_preview_sql)
-        self.preview_status = tk.Label(sql_panel, text='Run one SQLite statement at a time. Changes affect this temporary copy only.', bg=INK, fg=TEXT, font=('Segoe UI', 10), anchor='w')
+        self.preview_status = tk.Label(sql_panel, text='Run one SQL statement at a time.', bg=INK, fg=TEXT, font=('Segoe UI', 10), anchor='w')
         self.preview_status.pack(side="bottom", fill="x", pady=(6, 0))
         self.preview_records = records
         self.preview_headers = list(records[0]) if records else []
@@ -586,7 +586,6 @@ class TextRelationParserApp:
         _center_window(self.root)
 
     def _create_preview_sql_database(self, records: list[dict[str, str]], headers: list[str]) -> None:
-        """Create an isolated SQLite copy for preview-screen commands."""
         old_connection = getattr(self, "preview_sql_connection", None)
         if old_connection is not None:
             old_connection.close()
@@ -625,7 +624,7 @@ class TextRelationParserApp:
         }
         if command not in allowed_commands:
             self.preview_status.config(
-                text="Use a SQLite query or data/schema command. File and connection commands are blocked.",
+                text="Use SQL query or data/schema command.",
                 fg="#ffb4a2",
             )
             return "break"
