@@ -2,12 +2,30 @@ from __future__ import annotations
 import importlib.util
 import queue
 import sys
+import sysconfig
 import threading
 import tkinter as tk
-from tkinter_unblur import Tk as DpiTk
 from pathlib import Path
 from typing import Any
 ROOT = Path(__file__).resolve().parent
+
+
+def _vendor_is_compatible() -> bool:
+	"""Only use bundled binaries built for this interpreter and platform."""
+	binaries = list((ROOT / "vendor").rglob("*.pyd"))
+	if not binaries:
+		return True
+	tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+	platform = sysconfig.get_platform().replace("-", "_").replace(".", "_")
+	suffix = f".{tag}-{platform}.pyd"
+	return all(binary.name.endswith(suffix) for binary in binaries)
+
+
+# Use the packages bundled next to this file so the app runs without pip installs.
+_VENDOR = ROOT / "vendor"
+if _VENDOR.is_dir() and _vendor_is_compatible():
+	sys.path.insert(0, str(_VENDOR))
+from tkinter_unblur import Tk as DpiTk
 PROVIDER_MODULE_PATH = ROOT / "python-scripts" / "providers.py"
 UI_MODULE_PATH = ROOT / "python-scripts" / "UI.py"
 GRAPHICS_MODULE_PATH = ROOT / "python-scripts" / "ui_graphics.py"

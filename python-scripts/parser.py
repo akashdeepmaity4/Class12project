@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import tempfile
 import urllib.error
 import urllib.request
 import unicodedata
@@ -215,14 +216,25 @@ def save_provider_csv(
 	return {"csv_path": csv_path, "record_count": len(records), "records": records}
 
 
-def write_csv_file(csv_content: str, output_dir: str | Path = DEFAULT_CSV_DIR) -> Path:
-	"""Write raw CSV text to a unique UTF-8 file and return its path."""
-	output_path = Path(output_dir)
+def _write_csv_at(output_path: Path, filename: str, csv_content: str) -> Path:
 	output_path.mkdir(parents=True, exist_ok=True)
-	filename = f"parsed-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}-{uuid.uuid4().hex[:8]}.csv"
 	csv_path = output_path / filename
 	csv_path.write_text(csv_content, encoding="utf-8", newline="")
 	return csv_path
+
+
+def write_csv_file(csv_content: str, output_dir: str | Path = DEFAULT_CSV_DIR) -> Path:
+	"""Write raw CSV text to a unique UTF-8 file and return its path."""
+	filename = f"parsed-{datetime.now(timezone.utc):%Y%m%dT%H%M%S}-{uuid.uuid4().hex[:8]}.csv"
+	output_path = Path(output_dir)
+	try:
+		return _write_csv_at(output_path, filename, csv_content)
+	except OSError:
+		# The project folder may be read-only (e.g. inside Program Files).
+		if output_path != DEFAULT_CSV_DIR:
+			raise
+		fallback = Path(tempfile.gettempdir()) / "text-relation-parser" / "temp-csv"
+		return _write_csv_at(fallback, filename, csv_content)
 
 
 def run_pipeline(

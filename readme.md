@@ -13,22 +13,23 @@ A Python desktop app that converts source text into CSV. Choose a provider, ente
 ## Run
 
 ```powershell
-pip install -r requirements.txt
 python run.py
 ```
 
+`Pillow` and `tkinter-unblur` are bundled in `vendor/`, so the UI runs offline with no install step and the folder can be moved anywhere. `tkinter` ships with Python, and `mysql-connector-python` is expected to be installed already (it is only needed for MySQL output). To install everything normally instead, run `pip install -r requirements.txt`.
+
 MySQL output requires a reachable MySQL server and valid connection credentials. CSV files are written to `temp-csv/`.
 
-## incase cloning from github
+## In case of cloning from GitHub
 
-- make a file named local_config.py in root
+- Copy `local_config.example.py` to `local_config.py` in the project root.
+- Fill it with your keys (`local_config.py` is git-ignored, so it is never committed):
 
 ```python
 LOCAL_API_KEYS = {
-    "Google Gemini": "AKASH-API-KEY-HERE"
-    "Google Gemini" : "AKASH-API-KEY-HERE-2ND"
-    }
+    "Google Gemini": "paste-your-real-key-here",
+    "Google Gemini (alternative)": "paste-a-second-key-here",
+}
 ```
 
-- fill these with an API for testing from akash
-- password for demo = 'passwordlocal'
+- The demo shortcut is `passwordlocal` (and `passwordlocal2` for the alternative key).

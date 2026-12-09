@@ -2,6 +2,9 @@
 __pycache__
 *.py[cod]
 *$py.class
+
+# Vendored packages include compiled extension modules (e.g. Pillow's .pyd)
+!vendor/**/*.pyd
 venv/
 .venv/
 .env
@@ -17,6 +20,7 @@ temp-csv/
 *.sh
 local_config.py
 local_config.*
+!local_config.example.py
 temp-csv/
 smoke_test.py
 tests/

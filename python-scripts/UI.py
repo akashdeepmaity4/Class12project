@@ -6,12 +6,32 @@ import queue
 import sqlite3
 import subprocess
 import sys
+import sysconfig
 import threading
 import tkinter as tk
 from tkinter import font as tkfont
 from types import SimpleNamespace
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
+
+# Use the packages bundled next to this project so the app runs without pip installs.
+_VENDOR = Path(__file__).resolve().parent.parent / "vendor"
+
+
+def _vendor_is_compatible() -> bool:
+    """Only use bundled binaries built for this interpreter and platform."""
+    binaries = list(_VENDOR.rglob("*.pyd"))
+    if not binaries:
+        return True
+    tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    platform = sysconfig.get_platform().replace("-", "_").replace(".", "_")
+    suffix = f".{tag}-{platform}.pyd"
+    return all(binary.name.endswith(suffix) for binary in binaries)
+
+
+if _VENDOR.is_dir() and _vendor_is_compatible():
+    sys.path.insert(0, str(_VENDOR))
+
 from tkinter_unblur import Tk as DpiTk
 from typing import Any, Callable
 PARSER_PATH = Path(__file__).with_name("parser.py")
