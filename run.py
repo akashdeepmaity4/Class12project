@@ -40,6 +40,13 @@ def _center_window(root: tk.Tk) -> None:
 	root.update_idletasks()
 	width, height = root.winfo_width(), root.winfo_height()
 	root.geometry(f"+{(root.winfo_screenwidth() - width) // 2}+{(root.winfo_screenheight() - height) // 2}")
+
+def _widget_exists(widget: tk.Widget | None) -> bool:
+	"""True while a widget has not been destroyed by a screen change."""
+	try:
+		return widget is not None and bool(widget.winfo_exists())
+	except tk.TclError:
+		return False
 PROVIDER_OPTIONS = (
 	("Google Gemini", "gemini"),
 	("OpenAI", "openai"),
@@ -185,9 +192,15 @@ class WelcomeFlow:
 		try:
 			succeeded, result = self._results.get_nowait()
 		except queue.Empty:
-			self.root.after(100, self._poll_validation)
+			if _widget_exists(getattr(self, "validation_button", None)):
+				self.root.after(100, self._poll_validation)
 			return
 		self.validating = False
+		if not (
+			_widget_exists(getattr(self, "validation_button", None))
+			and _widget_exists(getattr(self, "status_label", None))
+		):
+			return
 		self.validation_button.configure(state="normal")
 		if not succeeded:
 			self.status_label.config(text=result)

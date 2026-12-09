@@ -3,6 +3,7 @@ import importlib.util
 import csv
 import os
 import queue
+import re
 import sqlite3
 import subprocess
 import sys
@@ -59,6 +60,34 @@ def _center_window(root: tk.Tk) -> None:
     root.update_idletasks()
     width, height = root.winfo_width(), root.winfo_height()
     root.geometry(f"+{(root.winfo_screenwidth() - width) // 2}+{(root.winfo_screenheight() - height) // 2}")
+
+
+def _widget_exists(widget: tk.Widget | None) -> bool:
+    """True while a widget has not been destroyed by a screen change."""
+    try:
+        return widget is not None and bool(widget.winfo_exists())
+    except tk.TclError:
+        return False
+
+
+def _first_sql_keyword(statement: str) -> str:
+    """First keyword of a SQL statement, ignoring leading -- and /* */ comments."""
+    text = statement.lstrip()
+    while text:
+        if text.startswith("--"):
+            newline = text.find("\n")
+            if newline == -1:
+                return ""
+            text = text[newline + 1:].lstrip()
+        elif text.startswith("/*"):
+            end = text.find("*/")
+            if end == -1:
+                return ""
+            text = text[end + 2:].lstrip()
+        else:
+            break
+    match = re.match(r"[A-Za-z]+", text)
+    return match.group(0).upper() if match else ""
 
 
 def _load_parser_module() -> Any:
@@ -273,9 +302,7 @@ class TextRelationParserApp:
         password = simpledialog.askstring('MySQL connection', 'MySQL password:', show='*', parent=self.root)
         if password is None:
             return None
-        if not password:
-            messagebox.showerror("MySQL password required", "Enter a MySQL password.", parent=self.root)
-            return None
+        # Empty passwords are allowed (XAMPP's root account has none by default).
         return {"host": host, "port": port, "user": username, "password": password}
 
     def _go_back_to_key_screen(self) -> None:
@@ -406,6 +433,7 @@ class TextRelationParserApp:
             if database_backend == "mysql":
                 parser.save_records_to_mysql(connection, result['records'], database_name=database_name, table_name=table_name)
                 result["database_name"] = database_name
+                result["table_name"] = table_name
             self._result_queue.put((True, result))
         except Exception as error:
             self._result_queue.put((False, str(error)))
@@ -427,6 +455,11 @@ class TextRelationParserApp:
             self.root.after(100, self._poll_pipeline_result)
             return
         self.processing = False
+        if not (
+            _widget_exists(getattr(self, "process_button", None))
+            and _widget_exists(getattr(self, "status_label", None))
+        ):
+            return
         self._set_process_button_enabled(True)
         if not succeeded:
             self.status_label.config(text=f"Could not process text: {result}")
@@ -473,8 +506,8 @@ class TextRelationParserApp:
         self.root.configure(bg=CANVAS_BACKGROUND)
         container = tk.Frame(self.root, bg=CANVAS_BACKGROUND, padx=32, pady=28)
         container.pack(fill="both", expand=True)
-        tk.Label(container, text='RESULT PREVIEW', bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 26, 'bold')).pack(anchor='w')
-        tk.Label(container, text=str(self.result_csv_path), bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 11), anchor='w').pack(fill='x', pady=(4, 16))
+        tk.Label(container, text='RESULT PREVIEW', bg=CANVAS_BACKGROUND, fg=TEXT, font=('Segoe UI', 26, 'bold')).pack(anchor='w')
+        tk.Label(container, text=str(self.result_csv_path), bg=CANVAS_BACKGROUND, fg=TEXT, font=('Segoe UI', 11), anchor='w').pack(fill='x', pady=(4, 16))
         sql_panel = tk.Frame(container, bg=INK, padx=12, pady=10)
         sql_panel.pack(fill="x", pady=(0, 12))
         tk.Label(sql_panel, text='SQL COMMAND · temporary SQLite copy of this CSV', bg=INK, fg=TEXT, font=('Segoe UI', 11, 'bold')).pack(anchor='w', pady=(0, 6))
@@ -534,7 +567,7 @@ class TextRelationParserApp:
         table.bind("<MouseWheel>", self._scroll_preview_wheel)
         footer = tk.Frame(container, bg=CANVAS_BACKGROUND)
         footer.pack(fill="x", pady=(14, 0))
-        tk.Label(footer, text=f'{len(records)} row(s) · {len(headers)} column(s) · Read-only', bg=CANVAS_BACKGROUND, fg=INK, font=('Segoe UI', 10)).pack(side='left', pady=8)
+        tk.Label(footer, text=f'{len(records)} row(s) · {len(headers)} column(s) · Read-only', bg=CANVAS_BACKGROUND, fg=TEXT, font=('Segoe UI', 10)).pack(side='left', pady=8)
         self.preview_count_label = footer.winfo_children()[0]
         tk.Button(
             footer,
@@ -584,7 +617,7 @@ class TextRelationParserApp:
         if not statement:
             self.preview_status.config(text="Enter a SQL statement first.", fg="#ffb4a2")
             return "break"
-        command = statement.lstrip().split(None, 1)[0].rstrip(";").upper()
+        command = _first_sql_keyword(statement)
         allowed_commands = {
             "SELECT", "WITH", "INSERT", "UPDATE", "DELETE", "REPLACE",
             "CREATE", "ALTER", "DROP", "EXPLAIN", "BEGIN", "COMMIT",
@@ -676,7 +709,8 @@ class TextRelationParserApp:
             messagebox.showerror('Could not open file location', f'The database directory could not be opened.\n\n{error}', parent=self.root)
     def _set_process_button_enabled(self, enabled: bool) -> None:
         """Prevent duplicate submissions while the background request runs."""
-        self.process_button.configure(state="normal" if enabled else "disabled")
+        if _widget_exists(getattr(self, "process_button", None)):
+            self.process_button.configure(state="normal" if enabled else "disabled")
 
 
 def launch(provider: str = "", api_key: str = "", model_id: str = "") -> None:

@@ -77,6 +77,17 @@ def send_payload_to_api(
 		raise RuntimeError(f"Could not reach API endpoint: {error.reason}") from error
 
 
+def _strip_markdown_fence(text: str) -> str:
+	lines = text.strip().splitlines()
+	if not lines or not lines[0].strip().startswith("```"):
+		return text.strip()
+	if len(lines) > 1 and lines[-1].strip() == "```":
+		lines = lines[1:-1]
+	else:
+		lines = lines[1:]
+	return "\n".join(lines).strip()
+
+
 def extract_csv_content(response_body: str) -> str:
 	try:
 		payload: Any = json.loads(response_body)
@@ -95,7 +106,11 @@ def extract_csv_content(response_body: str) -> str:
 	else:
 		csv_content = None
 
-	if not isinstance(csv_content, str) or not csv_content.strip():
+	if not isinstance(csv_content, str):
+		raise ValueError("API response must contain non-empty CSV text.")
+	# Some providers wrap the CSV in ``` fences or prepend a byte-order mark.
+	csv_content = _strip_markdown_fence(csv_content.replace("\ufeff", ""))
+	if not csv_content:
 		raise ValueError("API response must contain non-empty CSV text.")
 	return csv_content
 
@@ -130,8 +145,8 @@ def validate_mysql_identifier(identifier: str, label: str) -> str:
 
 
 def connect_mysql(*, host: str, port: int, user: str, password: str) -> Any:
-	if not host.strip() or not user.strip() or not password:
-		raise ValueError("MySQL host, username, and password are required.")
+	if not host.strip() or not user.strip():
+		raise ValueError("MySQL host and username are required.")
 	if not isinstance(port, int) or not 1 <= port <= 65535:
 		raise ValueError("MySQL port must be an integer from 1 to 65535.")
 	try:
@@ -212,6 +227,8 @@ def save_provider_csv(
 		raise ValueError("Source text must not be empty.")
 	csv_content = extract_csv_content(csv_response)
 	records = parse_csv_content(csv_content)
+	if not records:
+		raise ValueError("CSV must contain at least one data row.")
 	csv_path = write_csv_file(csv_content, output_dir)
 	return {"csv_path": csv_path, "record_count": len(records), "records": records}
 
